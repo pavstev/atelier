@@ -1,6 +1,6 @@
-// The page side of the photo worker: decodeOff and tileOff hand a file to the worker and wait for
-// the answer. They throw when the browser has no worker or no OffscreenCanvas 2d, so the caller
-// keeps its main-thread path.
+// The page side of the photo worker: decodeOff hands a file to the worker and waits for the
+// answer. It fails when the browser has no worker or no OffscreenCanvas, so the caller keeps its
+// main-thread path.
 
 type Pending = { ok: (v: never) => void; fail: (e: Error) => void };
 
@@ -41,26 +41,17 @@ function get(): Worker {
 	return w;
 }
 
-function ask<T>(kind: "decode" | "tile", file: Blob): Promise<T> {
+/** The upright RGBA pixels of `file`, decoded in the worker. */
+export function decodeOff(file: Blob): Promise<ImageData> {
 	if (!canDecodeOff()) return Promise.reject(new Error("no photo worker"));
-	return new Promise<T>((ok, fail) => {
+	return new Promise<ImageData>((ok, fail) => {
 		const id = next++;
 		pending.set(id, { ok: ok as (v: never) => void, fail });
 		try {
-			get().postMessage({ id, kind, file });
+			get().postMessage({ id, file });
 		} catch (e) {
 			pending.delete(id);
 			fail(e instanceof Error ? e : new Error(String(e)));
 		}
 	});
-}
-
-/** The upright RGBA pixels of `file`, decoded in the worker. */
-export function decodeOff(file: Blob): Promise<ImageData> {
-	return ask<ImageData>("decode", file);
-}
-
-/** The small list tile of `file` (a JPEG data URL, long side 128 px), made in the worker. */
-export function tileOff(file: Blob): Promise<string> {
-	return ask<string>("tile", file);
 }

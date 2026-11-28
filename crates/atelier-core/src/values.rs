@@ -5,9 +5,11 @@
 //! label map (mode filter, small regions merged into the neighbor with the closest value, tiny
 //! bright or dark accents kept).
 //!
-//! The steps, with the numbers in [`ValuesOpts`]:
+//! The Gray preset skips all of this: the photo as a plain gray picture of its luma, no steps.
 //!
-//! 1. Resize to `px` on the long side. sRGB to linear Y (Rec 709), then CIE L*.
+//! The steps of the other presets, with the numbers in the constants below:
+//!
+//! 1. sRGB to linear Y (Rec 709), then CIE L*.
 //! 2. Shadow lift `L' = 100 (L/100)^g`. `g` depends on the 5th percentile of L*.
 //! 3. Median 5x5, then a guided filter on L* (two passes).
 //! 4. Quantize. The notan cuts at the light/shadow break. The three preset cuts there first and
@@ -15,8 +17,8 @@
 //!    V2, 4, 6 and 8.
 //! 5. Mode filter 5x5. Merge regions under a share of the area. Keep a small region that is two
 //!    or more steps away from every neighbor.
-//! 6. Paint each step at the tone of the preset (the three preset: the Munsell value of the
-//!    step's mean). Every tone is gray, or umber with the tint.
+//! 6. Paint each step at the tone of the preset (the families preset: the Munsell value of the
+//!    step's mean). Every tone is gray.
 //!
 //! The same input gives the same bytes. There is no randomness, no clock and no hash map order
 //! (the region merge uses ordered maps). The cube roots and powers go through `libm`.
@@ -55,56 +57,30 @@ const ABOVE_ALL: f32 = 101.0;
 /// split inside a family does not cut off a thin tail.
 const THREE_MIN_SHARE: f64 = 0.04;
 
-/// All the knobs of the pipeline. The defaults are the numbers of the research note.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ValuesOpts {
-    /// Shadow lift exponent in the normal case.
-    pub lift_gamma: f32,
-    /// Lift exponent when the 5th percentile of L* is under `dark_p5`.
-    pub lift_gamma_dark: f32,
-    /// Lift exponent when the 5th percentile of L* is over `light_p5`.
-    pub lift_gamma_light: f32,
-    /// Below this 5th percentile of L* the photo counts as dark.
-    pub dark_p5: f32,
-    /// Above this 5th percentile of L* the photo needs no lift.
-    pub light_p5: f32,
-    /// Radius of the median filter (2 is 5x5).
-    pub median_radius: usize,
-    /// Radius of the guided filter box.
-    pub guide_radius: usize,
-    /// Epsilon of the guided filter, with L* scaled to 0..1.
-    pub guide_eps: f32,
-    /// How many guided filter passes.
-    pub guide_passes: usize,
-    /// Radius of the mode filter (2 is 5x5).
-    pub mode_radius: usize,
-    /// A small region this many steps from every neighbor is kept.
-    pub protect_steps: u8,
-    /// Clamp of the Otsu cut for the notan preset, in L*.
-    pub notan_clamp: (f32, f32),
-    /// Clamp of the Otsu cut for the family preset, in L*.
-    pub family_clamp: (f32, f32),
-}
-
-impl Default for ValuesOpts {
-    fn default() -> Self {
-        Self {
-            lift_gamma: 0.85,
-            lift_gamma_dark: 0.80,
-            lift_gamma_light: 1.0,
-            dark_p5: 6.0,
-            light_p5: 15.0,
-            median_radius: 2,
-            guide_radius: 8,
-            guide_eps: 0.01,
-            guide_passes: 2,
-            mode_radius: 2,
-            protect_steps: 2,
-            notan_clamp: (35.0, 60.0),
-            family_clamp: (45.0, 65.0),
-        }
-    }
-}
+/// Shadow lift exponent in the normal case.
+const LIFT_GAMMA: f32 = 0.85;
+/// Lift exponent when the 5th percentile of L* is under [`DARK_P5`].
+const LIFT_GAMMA_DARK: f32 = 0.80;
+/// Lift exponent when the 5th percentile of L* is over [`LIGHT_P5`] (1 is no lift).
+const LIFT_GAMMA_LIGHT: f32 = 1.0;
+/// Below this 5th percentile of L* the photo counts as dark.
+const DARK_P5: f32 = 6.0;
+/// Above this 5th percentile of L* the photo needs no lift.
+const LIGHT_P5: f32 = 15.0;
+/// Radius of the median filter (2 is 5x5).
+const MEDIAN_RADIUS: usize = 2;
+/// Radius of the guided filter box.
+const GUIDE_RADIUS: usize = 8;
+/// Epsilon of the guided filter, with L* scaled to 0..1.
+const GUIDE_EPS: f32 = 0.01;
+/// How many guided filter passes.
+const GUIDE_PASSES: usize = 2;
+/// Radius of the mode filter (2 is 5x5).
+const MODE_RADIUS: usize = 2;
+/// A small region this many steps from every neighbor is kept.
+const PROTECT_STEPS: u8 = 2;
+/// Clamp of the Otsu cut for the notan preset, in L*.
+const NOTAN_CLAMP: (f32, f32) = (35.0, 60.0);
 
 // ---------------------------------------------------------------------------------------------
 // L*
@@ -143,9 +119,6 @@ fn lift(l: &[f32], g: f32) -> Vec<f32> {
 /// Median of a square window, edge windows are cut short. Values go through 256 levels
 /// (0.39 L* each), counted in a sliding histogram with a coarse level on top.
 fn median(l: &[f32], w: usize, h: usize, r: usize) -> Vec<f32> {
-    if r == 0 {
-        return l.to_vec();
-    }
     let q: Vec<u8> = l
         .iter()
         .map(|&v| (v * 2.55).round().clamp(0.0, 255.0) as u8)
@@ -233,9 +206,6 @@ fn otsu(l: &[f32]) -> f32 {
 
 /// Majority filter of the steps (see [`filters::mode_filter`]).
 fn mode_filter(labels: &[u8], w: usize, h: usize, r: usize, steps: usize) -> Vec<u8> {
-    if r == 0 {
-        return labels.to_vec();
-    }
     let wide: Vec<u32> = labels.iter().map(|&l| u32::from(l)).collect();
     filters::mode_filter(&wide, w, h, r, None, steps, None)
         .into_iter()
@@ -459,38 +429,18 @@ fn absorb(parent: &mut [u32], size: &mut [u32], adj: &mut [BTreeMap<u32, u32>], 
 // Paint
 
 /// `OKLab` lightness of a neutral with CIE lightness `l`.
-pub(crate) fn ok_l(l: f32) -> f32 {
+fn ok_l(l: f32) -> f32 {
     libm::cbrtf(y_from_l(l))
 }
 
-/// A gray of CIE lightness `l`.
-fn neutral(l: f32) -> [u8; 3] {
+/// The byte color of a tone of CIE lightness `l`: a gray.
+fn tone_color(l: f32) -> [u8; 3] {
     oklab::to_srgb([ok_l(l), 0.0, 0.0])
-}
-
-/// Hue of the umber tint, in degrees.
-const UMBER_HUE: f32 = 55.0;
-/// Chroma of the umber tint at its strongest (mid lightness).
-const UMBER_CHROMA: f32 = 0.04;
-
-/// The byte color of a tone of CIE lightness `l`. Tint 0 is gray. Tint 1 is umber: the `OKLab` L
-/// of the gray tone, the hue 55 degrees and the chroma `0.04 * sqrt(sin(pi * L))`.
-fn tone_color(l: f32, tint: u8) -> [u8; 3] {
-    let gray = neutral(l);
-    if tint == 0 {
-        return gray;
-    }
-    let lightness = oklab::from_srgb(gray)[0];
-    let chroma = UMBER_CHROMA * (std::f32::consts::PI * lightness).sin().max(0.0).sqrt();
-    let hue = UMBER_HUE.to_radians();
-    oklab::to_srgb([lightness, chroma * hue.cos(), chroma * hue.sin()])
 }
 
 /// The L* of a photo before and after the smoothing, and the numbers read from it.
 struct Analysis {
-    /// L* of every pixel, as it is in the photo.
-    raw: Vec<f32>,
-    /// `raw` after the shadow lift only.
+    /// L* of every pixel after the shadow lift only.
     lifted: Vec<f32>,
     /// L* after the shadow lift, the median and the guided filter.
     smooth: Vec<f32>,
@@ -504,24 +454,23 @@ fn px(v: usize, k: f32) -> usize {
 }
 
 /// Steps 1 to 3 of the pipeline: L*, the shadow lift, the median and the guided filter.
-fn analyze(img: &Rgb, o: &ValuesOpts) -> Analysis {
+fn analyze(img: &Rgb) -> Analysis {
     let (w, h) = (img.width, img.height);
     let raw = lightness(img);
     let p5 = percentile(&raw, 0.05);
-    let g = if p5 < o.dark_p5 {
-        o.lift_gamma_dark
-    } else if p5 > o.light_p5 {
-        o.lift_gamma_light
+    let g = if p5 < DARK_P5 {
+        LIFT_GAMMA_DARK
+    } else if p5 > LIGHT_P5 {
+        LIFT_GAMMA_LIGHT
     } else {
-        o.lift_gamma
+        LIFT_GAMMA
     };
     let lifted = lift(&raw, g);
-    let med = median(&lifted, w, h, o.median_radius);
-    let radius = px(o.guide_radius, size_factor(w, h));
-    let smooth = guided(&med, w, h, radius, o.guide_eps, o.guide_passes);
+    let med = median(&lifted, w, h, MEDIAN_RADIUS);
+    let radius = px(GUIDE_RADIUS, size_factor(w, h));
+    let smooth = guided(&med, w, h, radius, GUIDE_EPS, GUIDE_PASSES);
     let otsu = otsu(&smooth);
     Analysis {
-        raw,
         lifted,
         smooth,
         otsu,
@@ -588,9 +537,8 @@ pub(crate) struct Families {
 /// cut of the light family, or halfway from the break to its 98th percentile when that family
 /// is too small to split.
 pub(crate) fn families(work: &Rgb) -> Families {
-    let o = ValuesOpts::default();
-    let a = analyze(work, &o);
-    let brk = family_break(&a, o.notan_clamp);
+    let a = analyze(work);
+    let brk = family_break(&a, NOTAN_CLAMP);
     let half = split_in(&a.smooth, brk, f32::MAX, a.smooth.len()).map_or_else(
         || f32::midpoint(brk, percentile(&a.smooth, 0.98)),
         |(c, _)| c,
@@ -714,53 +662,24 @@ fn used_steps(labels: &[u8]) -> usize {
 
 /// Quantize `smooth` at `cuts` (rising), then clean it: mode filter, small regions merged, and
 /// the boundaries rounded once more with a second mode filter.
-fn clean_labels(
-    smooth: &[f32],
-    w: usize,
-    h: usize,
-    cuts: &[f32],
-    min_px: u32,
-    o: &ValuesOpts,
-) -> Vec<u8> {
+fn clean_labels(smooth: &[f32], w: usize, h: usize, cuts: &[f32], min_px: u32) -> Vec<u8> {
     let steps = cuts.len() + 1;
     let q: Vec<u8> = smooth
         .iter()
         .map(|&v| cuts.iter().filter(|&&c| v >= c).count() as u8)
         .collect();
-    let mut labels = mode_filter(&q, w, h, o.mode_radius, steps);
+    let mut labels = mode_filter(&q, w, h, MODE_RADIUS, steps);
     let rule = Merge {
         min_px,
-        protect: o.protect_steps,
+        protect: PROTECT_STEPS,
     };
     merge_small(&mut labels, w, h, &rule);
     mode_filter(&labels, w, h, SMOOTH_RADIUS, steps)
 }
 
-/// The cuts of a family preset. The `side` mass is cut in thirds of its own L* range, the other
-/// mass stays one step. `shadow_side` picks the shadow mass (preset 3) or the light mass (4).
-/// Labels: the shadow family gives 0 to 2 for the shadows and 3 for the light, the light family
-/// gives 0 for the shadow and 1 to 3 for the lights.
-fn family_cuts(smooth: &[f32], cut: f32, shadow_side: bool) -> Vec<f32> {
-    let mass: Vec<f32> = smooth
-        .iter()
-        .copied()
-        .filter(|&v| (v < cut) == shadow_side)
-        .collect();
-    if mass.is_empty() {
-        return vec![cut];
-    }
-    if shadow_side {
-        let step = (cut - percentile(&mass, 0.02)) / 3.0;
-        vec![cut - 2.0 * step, cut - step, cut]
-    } else {
-        let step = (percentile(&mass, 0.98) - cut) / 3.0;
-        vec![cut, cut + step, cut + 2.0 * step]
-    }
-}
-
 /// Paints a label map with a gray of each tone, and lists the tones in the picture, darkest first.
-fn paint_tones(labels: &[u8], tones: &[f32], tint: u8, w: usize, h: usize) -> (Rgb, Vec<[u8; 3]>) {
-    let colors: Vec<[u8; 3]> = tones.iter().map(|&l| tone_color(l, tint)).collect();
+fn paint_tones(labels: &[u8], tones: &[f32], w: usize, h: usize) -> (Rgb, Vec<[u8; 3]>) {
+    let colors: Vec<[u8; 3]> = tones.iter().map(|&l| tone_color(l)).collect();
     let mut image = Rgb::new(w, h, 3);
     let mut used = vec![false; tones.len()];
     for (px, &s) in image.data.chunks_exact_mut(3).zip(labels) {
@@ -774,38 +693,23 @@ fn paint_tones(labels: &[u8], tones: &[f32], tint: u8, w: usize, h: usize) -> (R
     (image, order.into_iter().map(|i| colors[i]).collect())
 }
 
-/// What the Pencil view reads from a photo: two lightness fields (L*).
-pub(crate) struct Fields {
-    /// L* after the shadow lift, the median and the guided filter: the simplified photo.
-    pub smooth: Vec<f32>,
-    /// L* after the shadow lift and a 3x3 median: the photo with its fine detail.
-    pub fine: Vec<f32>,
-}
-
-/// The run of a Pencil draw, after the checks of its numbers and its picture.
-fn pencil_run(work: &Rgb, detail: f32) -> Result<ViewRun> {
-    unit(detail, "pencil detail is not 0 to 1")?;
-    Ok(ViewRun::new(work, detail, 0))
-}
-
-/// The fields of a photo for the Pencil view, smoothed as for the presets (shadow lift, median,
-/// guided filter), with no label map: Tone, Drawing, Hatch and By pencil do not need one.
-/// `detail` 0 to 1 as in [`view`].
-pub(crate) fn fields(work: &Rgb, detail: f32) -> Result<Fields> {
-    Ok(pencil_run(work, detail)?.into_fields())
-}
-
-/// Only the simplified photo (L* after the shadow lift, the median and the guided filter), for the
-/// calls that read the photo and draw nothing: Auto and Suggest.
-pub(crate) fn smooth_of(work: &Rgb) -> Vec<f32> {
-    analyze(work, &ValuesOpts::default()).smooth
+/// The Gray preset: the luma of every pixel (Rec 709, in linear light) as a plain gray, with no
+/// steps and no clustering.
+fn gray(work: &Rgb) -> Rgb {
+    // the gray byte of each L* in steps of 1/40.96, the same table step as the shadow lift
+    let lut: Vec<[u8; 3]> = (0..=4096).map(|i| tone_color(i as f32 / 40.96)).collect();
+    let mut out = Rgb::new(work.width, work.height, 3);
+    for (px, y) in out.data.chunks_exact_mut(3).zip(linear_luma_of(work)) {
+        px.copy_from_slice(&lut[((l_star(y) * 40.96).round() as usize).min(4096)]);
+    }
+    out
 }
 
 /// The view of the Values tool: flat tones made of whole shapes.
 ///
-/// `preset`: 0 notan (2 tones), 1 three, 2 five, 3 shadow family (the shadow mass in three steps,
-/// the light mass one flat tone at its mean), 4 light family (the mirror), 5 families (three
-/// steps that follow the light and shadow families). `detail` is 0 to 1 and
+/// `preset`: 0 notan (2 tones), 1 three, 2 five, 3 families (three steps that follow the light and
+/// shadow families), 4 gray (the photo as a plain gray picture: no steps, no tones, and `detail`
+/// has no effect). `detail` is 0 to 1 and
 /// sets the smallest shape that survives: 0 keeps the most (0.05 percent of the area), 1 the
 /// least (1 percent).
 ///
@@ -820,55 +724,37 @@ pub(crate) fn smooth_of(work: &Rgb) -> Vec<f32> {
 ///
 /// The Key rule: a photo whose Otsu cut is over 75 or under 25 (blown out, very dark) can leave
 /// the five preset with fewer than 3 steps. Then the cuts move to the photo's own 33 and 66
-/// percentiles of L* and the three tones are used. The notan, the families preset and the family
-/// presets cut at the median of L* on such a photo, so both masses exist.
+/// percentiles of L* and the three tones are used. The notan and the families preset cut at the
+/// median of L* on such a photo, so both masses exist.
 ///
-/// It returns the picture and its tones as painted bytes, darkest first. `tint` 0 paints grays,
-/// 1 paints umber (see [`tone_color`]).
+/// It returns the picture and its tones as painted bytes (grays), darkest first (none for the
+/// gray preset).
 ///
 /// # Errors
-/// `BadInput` for a `tint` above 1, a `preset` of 6 or more, a `detail` outside 0 to 1.
-pub fn view(work: &Rgb, preset: u8, detail: f32, tint: u8) -> Result<(Rgb, Vec<[u8; 3]>)> {
-    check_view_args(preset, detail, tint)?;
-    let run = ViewRun::new(work, detail, tint);
+/// `BadInput` for a `preset` of 5 or more, a `detail` outside 0 to 1.
+pub fn view(work: &Rgb, preset: u8, detail: f32) -> Result<(Rgb, Vec<[u8; 3]>)> {
+    check_view_args(preset, detail)?;
+    if preset == GRAY {
+        return Ok((gray(work), Vec::new()));
+    }
+    let run = ViewRun::new(work, detail);
     Ok(match preset {
         0 => run.notan(),
         1 => run.three(),
         2 => run.five(),
-        5 => run.families(),
-        _ => run.family_side(preset == 3),
+        _ => run.families(),
     })
 }
 
-/// The range checks of [`view`] on its three numbers.
-fn check_view_args(preset: u8, detail: f32, tint: u8) -> Result<()> {
-    if tint > 1 {
-        return Err(Error::bad("tint must be 0 or 1"));
-    }
-    if preset > 5 {
-        return Err(Error::bad(format!("values preset {preset} is not 0 to 5")));
+/// The id of the Gray preset, the last one.
+const GRAY: u8 = 4;
+
+/// The range checks of [`view`] on its two numbers.
+fn check_view_args(preset: u8, detail: f32) -> Result<()> {
+    if preset > GRAY {
+        return Err(Error::bad(format!("values preset {preset} is not 0 to 4")));
     }
     unit(detail, "values detail is not 0 to 1")
-}
-
-/// The mean of `raw` over each of the `steps` steps of `labels` (50 for a step with no pixel).
-fn step_means(labels: &[u8], raw: &[f32], steps: usize) -> Vec<f32> {
-    let mut sum = vec![0f64; steps];
-    let mut count = vec![0u32; steps];
-    for (&s, &l) in labels.iter().zip(raw) {
-        sum[usize::from(s)] += f64::from(l);
-        count[usize::from(s)] += 1;
-    }
-    sum.iter()
-        .zip(&count)
-        .map(|(&s, &n)| {
-            if n == 0 {
-                50.0
-            } else {
-                (s / f64::from(n)) as f32
-            }
-        })
-        .collect()
 }
 
 /// A painted view and its tones, darkest first (see [`paint_tones`]).
@@ -877,53 +763,38 @@ type Painted = (Rgb, Vec<[u8; 3]>);
 /// What the preset branches of [`view`] share: the analysis of the photo and the sizes.
 struct ViewRun {
     a: Analysis,
-    o: ValuesOpts,
     w: usize,
     h: usize,
     /// The smallest shape that survives, in px.
     min_px: u32,
-    tint: u8,
     /// The photo is blown out or very dark (the Otsu cut is outside `KEY_DARK` to `KEY_LIGHT`).
     extreme: bool,
 }
 
 impl ViewRun {
     /// Analyzes `work`.
-    fn new(work: &Rgb, detail: f32, tint: u8) -> Self {
-        let o = ValuesOpts::default();
+    fn new(work: &Rgb, detail: f32) -> Self {
         let (w, h) = (work.width, work.height);
-        let a = analyze(work, &o);
+        let a = analyze(work);
         let min_px = ((w * h) as f32 * view_min_area(detail)).ceil() as u32;
         let extreme = a.otsu < KEY_DARK || a.otsu > KEY_LIGHT;
         Self {
             a,
-            o,
             w,
             h,
             min_px,
-            tint,
             extreme,
-        }
-    }
-
-    /// The two Pencil fields of this run: the simplified photo and the photo with its fine detail
-    /// (a 3x3 median of the lifted L*).
-    fn into_fields(self) -> Fields {
-        let fine = median(&self.a.lifted, self.w, self.h, 1);
-        Fields {
-            smooth: self.a.smooth,
-            fine,
         }
     }
 
     /// The cleaned label map at `cuts`.
     fn labels_for(&self, cuts: &[f32]) -> Vec<u8> {
-        clean_labels(&self.a.smooth, self.w, self.h, cuts, self.min_px, &self.o)
+        clean_labels(&self.a.smooth, self.w, self.h, cuts, self.min_px)
     }
 
     /// Paints `labels` at `tones`.
     fn paint(&self, labels: &[u8], tones: &[f32]) -> Painted {
-        paint_tones(labels, tones, self.tint, self.w, self.h)
+        paint_tones(labels, tones, self.w, self.h)
     }
 
     /// The Key rule: the labels cut at the photo's own 33 and 66 percentiles, painted with the
@@ -938,7 +809,7 @@ impl ViewRun {
 
     /// Preset 0: two tones, cut at the light/shadow break.
     fn notan(&self) -> Painted {
-        let cut = family_break(&self.a, self.o.notan_clamp);
+        let cut = family_break(&self.a, NOTAN_CLAMP);
         let labels = self.labels_for(&[cut]);
         self.paint(&labels, &NOTAN_TONES)
     }
@@ -967,25 +838,14 @@ impl ViewRun {
         self.paint(&labels, &FIVE_TONES)
     }
 
-    /// Preset 5: three steps that follow the light and shadow families, painted at Munsell values.
+    /// Preset 3: three steps that follow the light and shadow families, painted at Munsell values.
     fn families(&self) -> Painted {
         let a = &self.a;
         // the light/shadow break first, then the family that needs a second step most
-        let cuts = three_cuts(&a.smooth, family_break(a, self.o.notan_clamp));
+        let cuts = three_cuts(&a.smooth, family_break(a, NOTAN_CLAMP));
         let labels = self.labels_for(&cuts);
         let reach = REACH.map(|q| percentile(&a.lifted, q));
         let tones = munsell_tones(&labels, &a.lifted, cuts.len() + 1, THREE_GAP, reach);
-        self.paint(&labels, &tones)
-    }
-
-    /// Presets 3 and 4: the shadow (or the light) mass in three steps, the other mass flat.
-    fn family_side(&self, shadow_side: bool) -> Painted {
-        let a = &self.a;
-        let cut = family_break(a, self.o.family_clamp);
-        let cuts = family_cuts(&a.smooth, cut, shadow_side);
-        let labels = self.labels_for(&cuts);
-        // Every step is painted at the mean L* of its pixels.
-        let tones = step_means(&labels, &a.raw, cuts.len() + 1);
         self.paint(&labels, &tones)
     }
 }

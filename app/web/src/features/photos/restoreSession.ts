@@ -1,7 +1,6 @@
 // After a reload: drop the photos whose file is gone, sweep the files nobody owns, show the photo
-// that was on screen, and quietly make what the other rows still lack.
+// that was on screen.
 
-import { backfillDocs } from "./missing";
 import type { DocsAction } from "./store";
 import { type Doc, storedIds, sweepOrphans } from "./store";
 
@@ -13,7 +12,6 @@ export type Session = {
 	/** Counts up with each add or switch; above 0 means the user opened a photo meanwhile. */
 	latest: { current: number };
 	apply: (a: DocsAction) => void;
-	patch: (id: string, change: Partial<Doc>) => void;
 	activate: (id: string) => Promise<void>;
 	setActive: (id: string | null) => void;
 };
@@ -30,5 +28,4 @@ export async function restoreSession(s: Session): Promise<void> {
 	const want = left.find((d) => d.id === s.start) ?? left[0];
 	if (want) void s.activate(want.id);
 	else s.setActive(null);
-	void backfillDocs(left, want?.id, s.patch);
 }

@@ -27,11 +27,11 @@ test("test_the_panel_floats_as_glass_over_the_stage_and_the_tools_sit_in_the_bar
 	expect(files.x).toBeCloseTo(12, 1);
 	expect(files.y).toBeCloseTo(12, 1);
 	expect(files.height).toBeCloseTo((view?.height ?? 0) - 24, 1);
-	// the panel holds only the photo list; the three tools are buttons in the bar over the stage
+	// the panel holds only the photo list; the tools are buttons in the bar over the stage
 	await expect(page.getByTestId("files").getByTestId("tool-base")).toHaveCount(
 		0,
 	);
-	for (const id of ["base", "edges", "grid"])
+	for (const id of ["base", "grid"])
 		await expect(
 			page.getByTestId("stage-bar").getByTestId(`tool-${id}`),
 		).toBeVisible();
@@ -175,7 +175,7 @@ test("test_many_photos_have_no_limit", async ({ studio }) => {
 	await expect(page.getByTestId("error")).toHaveCount(0);
 });
 
-test("test_search_matches_words_accents_and_dates_clears_and_sorts", async ({
+test("test_search_matches_words_accents_and_dates_and_clears", async ({
 	studio,
 }) => {
 	const { page } = studio;
@@ -206,13 +206,8 @@ test("test_search_matches_words_accents_and_dates_clears_and_sorts", async ({
 	await page.getByTestId("photo-search-clear").click();
 	await expect(search).toHaveValue("");
 	await expect(row).toHaveCount(3);
-
-	// the sort menu, kept after a reload
-	await page.getByTestId("photo-sort").click();
-	await page.getByRole("menuitemradio", { name: "Name" }).click();
-	await expect(row).toHaveText([/Cafe Noir/, /plain/, /sunset study/]);
-	await page.reload();
-	await expect(row).toHaveText([/Cafe Noir/, /plain/, /sunset study/]);
+	// the order is newest first
+	await expect(row).toHaveText([/plain/, /sunset study/, /Cafe Noir/]);
 });
 
 test("test_many_files_open_at_once_and_a_bad_one_does_not_stop_them", async ({
@@ -356,7 +351,7 @@ test("test_logo_sits_on_the_panel_and_moves_to_the_window_corner_when_it_is_hidd
 	await expect(logo.locator("svg")).toBeVisible();
 });
 
-test("test_color_legend_is_in_the_strip_and_real_size_is_in_the_zoom_menu", async ({
+test("test_color_legend_is_in_the_strip_and_not_in_a_card", async ({
 	studio,
 }) => {
 	const { page } = studio;
@@ -368,26 +363,13 @@ test("test_color_legend_is_in_the_strip_and_real_size_is_in_the_zoom_menu", asyn
 	await expect(
 		page.getByTestId("tool-popup").getByTestId("legend"),
 	).toHaveCount(0);
-	// the real size is in the zoom menu; with no screen width it opens the Paper card
-	await page.keyboard.press("Escape");
-	await expect(page.getByTestId("tool-popup")).toHaveCount(0);
-	await studio.zoom("real");
-	await expect(
-		page.locator("[data-testid=tool-popup][data-tool=size]"),
-	).toBeVisible();
-	await expect(page.getByTestId("paper-real").locator("input")).toBeChecked();
-	await expect(page.getByTestId("screen-width")).toBeVisible();
-	await expect(page.getByTestId("zoom-menu")).toHaveAttribute(
-		"data-locked",
-		"true",
-	);
 });
 
 test("test_the_bar_and_the_strip_stay_inside_a_narrow_stage", async ({
 	studio,
 }) => {
 	const { page } = studio;
-	// 800 px is the narrowest window with a docked panel; under 768 px the panel is a drawer (phone.spec.ts)
+	// 800 px is the narrowest window the app is made for
 	await page.setViewportSize({ width: 800, height: 700 });
 	await studio.openSynthetic(480, 640, "one.png");
 	await studio.base("values");
@@ -417,7 +399,7 @@ test("test_hold_to_see_photo_works_with_the_keyboard", async ({ studio }) => {
 	await expect(canvas).toBeVisible();
 });
 
-test("test_strip_shows_without_a_card_and_add_photo_shows_when_the_panel_is_hidden", async ({
+test("test_legend_column_shows_without_a_card_and_add_photo_shows_when_the_panel_is_hidden", async ({
 	studio,
 }) => {
 	const { page } = studio;
@@ -427,15 +409,19 @@ test("test_strip_shows_without_a_card_and_add_photo_shows_when_the_panel_is_hidd
 	await expect(page.getByTestId("tool-popup")).toHaveCount(0);
 	const strip = await box(page, "legend-strip");
 	const bar = await box(page, "stage-bar");
-	// the strip is at the top of the stage, never over the bar
+	const stage = await box(page, "stage");
+	// the legend is a column at the right edge of the stage, centered up and down, never over the bar
+	expect(strip.x + strip.width).toBeLessThanOrEqual(
+		stage.x + stage.width + 0.5,
+	);
+	expect(stage.x + stage.width - (strip.x + strip.width)).toBeLessThan(24);
+	expect(strip.height).toBeGreaterThan(strip.width);
 	expect(strip.y + strip.height).toBeLessThanOrEqual(bar.y + 1);
-	expect(strip.y).toBeLessThan(bar.y / 2);
-	// an open card does not cover the strip
-	await page.getByTestId("tool-base").click();
-	await expect(page.getByTestId("tool-popup")).toBeVisible();
-	const card = await box(page, "tool-popup");
-	expect(strip.y + strip.height).toBeLessThanOrEqual(card.y + 1);
-	await page.keyboard.press("Escape");
+	expect(
+		Math.abs(strip.y + strip.height / 2 - (stage.y + stage.height / 2)),
+	).toBeLessThan(4);
+	// the legend has no button in the bar
+	await expect(page.getByTestId("tool-legend")).toHaveCount(0);
 	// the panel is shown: no add photo button on the stage
 	await expect(page.getByTestId("add-photo-bar")).toHaveCount(0);
 	await page.getByTestId("files-fold").click();
@@ -464,11 +450,11 @@ test("test_segment_labels_fit_in_the_base_card", async ({ studio }) => {
 		const dir = process.env.SHOT_FIXED;
 		if (dir) await page.screenshot({ path: `${dir}/fixed-${name}.png` });
 	};
-	for (const base of ["pencil", "shapes"] as const) {
+	for (const base of ["values", "shapes"] as const) {
 		await studio.base(base);
 		const radios = page.getByRole("radio");
 		const n = await radios.count();
-		expect(n).toBeGreaterThan(3);
+		expect(n).toBeGreaterThanOrEqual(3);
 		const info = await page.evaluate(() =>
 			[...document.querySelectorAll("[role=radio]")].map((el) => {
 				const r = el.getBoundingClientRect();

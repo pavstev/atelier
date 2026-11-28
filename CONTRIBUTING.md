@@ -31,16 +31,14 @@ The tasks are in `mise.toml`.
 
 The pre-commit hook checks the files you staged. The pre-push hook runs `mise run check`.
 
-Bless reference or golden pictures only for a change you meant, and say in the commit why they
-moved. The commands are in
+Bless reference pictures only for a change you meant, and say in the commit why they moved. The commands are in
 [docs/development/testing.md](docs/development/testing.md#blessing-a-changed-picture).
 
 ## Rules
 
 - **The Rust core is the home of pixel work.** The page decodes a photo and hands RGBA pixels to the
   worker. Do not draw layers in TypeScript.
-- **Layer order is fixed** ([ARCHITECTURE.md](ARCHITECTURE.md#the-layers)): one base, then Edges,
-  then Grid.
+- **Layer order is fixed** ([how the web app is built](docs/web-app.md#the-layers)): one base, then Grid.
 - **A number out of range is `Error::BadInput`,** never a panic.
 - **Same input, same bytes.** No clock, no randomness, no hash map order in the core.
 - **One simple test per part** in `crates/atelier-core/tests/tools_*.rs`.
@@ -65,7 +63,7 @@ moved. The commands are in
 ## Where things are
 
 - [MAP.md](MAP.md): the folders.
-- [ARCHITECTURE.md](ARCHITECTURE.md): how the parts fit.
+- [docs/web-app.md](docs/web-app.md#how-it-is-built): how the parts fit.
 - [docs/development/](docs/development/): testing, release and the bench.
 
 ## Working with AI tools

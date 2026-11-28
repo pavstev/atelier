@@ -28,10 +28,10 @@ A rule loads only because it has `paths` frontmatter; that is the only field rul
 | `/tool-bench` | Run real photos through the parts with `examples/bench.rs` and make before and after sheets. |
 | `/ship` | Push to main and prove the Cloudflare build deployed it. |
 
-The agents (`model-bench`, `tool-rater`, `live-checker`) are in `.claude/agents/` and in
-[AGENT-MAP.md](AGENT-MAP.md).
+The one agent here, `live-checker`, is in `.claude/agents/` and in
+[AGENT-MAP.md](AGENT-MAP.md). (`tool-rater` and `model-bench` were deleted on 2026-11-28.)
 
-`.claude/settings.json` is the owner's file: it asks before the two bless commands and denies
+`.claude/settings.json` is the owner's file: it asks before the bless command and denies
 `cargo clean` and reading `bench-out/`, `in/` and `out/`. `.claude/settings.local.json` is
 personal and ignored.
 

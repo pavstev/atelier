@@ -4,6 +4,7 @@
 // hues that theory expects (yellow and blue make green, and so on) and the search that finds a
 // recipe. Then the pixel sampler, then the page: the bar toggle, the hover card, a click that pins
 // it and Esc that lets it go.
+import { munsellValue } from "../src/features/picker/color";
 import {
 	isSkin,
 	labOfMix,
@@ -260,26 +261,20 @@ test("test_the_skin_window_ends_where_it_says", () => {
 	expect(isSkin(lch(60, 25, -50))).toBe(false);
 });
 
-test("test_a_skin_string_has_a_warm_a_same_and_a_cool_mix_of_one_lightness", () => {
+test("test_a_skin_string_has_a_warm_and_a_cool_mix_of_one_lightness", () => {
 	for (const c of SKINS) {
-		const { warm, same, cool } = skinString(c);
-		// no black in any of the three, and each is a fair match of its target
-		for (const m of [warm, same, cool]) {
+		const { warm, cool } = skinString(c);
+		// no black in either, and each is a fair match of its target
+		for (const m of [warm, cool]) {
 			expect(share(m, "black")).toBe(0);
 			expect(m.skin).toBe(true);
 			expect(m.error).toBeLessThan(3);
 		}
 		const [lw, , bw] = labOfMix(warm.weights);
-		const [ls, , bs] = labOfMix(same.weights);
 		const [lc, , bc] = labOfMix(cool.weights);
-		expect(bw).toBeGreaterThan(bs);
-		expect(bs).toBeGreaterThan(bc);
-		expect(Math.abs(lw - ls)).toBeLessThan(4);
-		expect(Math.abs(lc - ls)).toBeLessThan(4);
+		expect(bw).toBeGreaterThan(bc);
 		expect(Math.abs(lw - lc)).toBeLessThan(4);
 	}
-	// the same row is the held color itself
-	expect(skinString([210, 160, 124]).same).toEqual(mixFor([210, 160, 124]));
 });
 
 test("test_a_skin_string_near_the_edge_of_the_screen_keeps_its_rows_at_one_lightness_and_no_black", () => {
@@ -354,7 +349,7 @@ test("test_the_search_is_fast_enough_to_follow_the_mouse", () => {
 		mixFor([(i * 37) % 256, (i * 91 + 40) % 256, (i * 53 + 90) % 256]);
 	// about 3 ms on a laptop; the bound leaves room for four busy workers
 	expect((performance.now() - t) / 30).toBeLessThan(25);
-	// the skin string is three searches, made once when a skin color is held
+	// the skin string is two searches, made once when a skin color is held
 	const s = performance.now();
 	for (let i = 0; i < 10; i++) skinString([200 + i, 140 + i, 100]);
 	expect((performance.now() - s) / 10).toBeLessThan(60);
@@ -373,22 +368,19 @@ test("test_sample_reads_the_photo_then_layers_over_it_and_stops_at_the_edge", ()
 		[200, 0, 0, 255],
 		[0, 200, 0, 255],
 	]);
-	const none = { base: null, edges: null, grid: null };
-	expect(colorAt(photo, none, false, false, 0.5, 0.5)).toEqual([200, 0, 0]);
-	expect(colorAt(photo, none, false, false, 1.5, 0.5)).toEqual([0, 200, 0]);
-	expect(colorAt(photo, none, false, false, 2, 0.5)).toBeNull();
-	expect(colorAt(photo, none, false, false, -0.1, 0.5)).toBeNull();
+	const none = { base: null, grid: null };
+	expect(colorAt(photo, none, false, 0.5, 0.5)).toEqual([200, 0, 0]);
+	expect(colorAt(photo, none, false, 1.5, 0.5)).toEqual([0, 200, 0]);
+	expect(colorAt(photo, none, false, 2, 0.5)).toBeNull();
+	expect(colorAt(photo, none, false, -0.1, 0.5)).toBeNull();
 	// a half see-through white layer, drawn at another size, lies over the photo
 	const over = {
 		...none,
-		edges: { image: picture(1, 1, [[255, 255, 255, 255]]), opacity: 50 },
+		grid: { image: picture(1, 1, [[255, 255, 255, 255]]), opacity: 50 },
 	};
-	expect(colorAt(photo, over, false, false, 0.5, 0.5)).toEqual([228, 128, 128]);
+	expect(colorAt(photo, over, false, 0.5, 0.5)).toEqual([228, 128, 128]);
 	// the held photo button hides the layers
-	expect(colorAt(photo, over, false, true, 0.5, 0.5)).toEqual([200, 0, 0]);
-	// Paper is white until the photo button is held
-	expect(colorAt(photo, none, true, false, 0.5, 0.5)).toEqual([255, 255, 255]);
-	expect(colorAt(photo, none, true, true, 0.5, 0.5)).toEqual([200, 0, 0]);
+	expect(colorAt(photo, over, true, 0.5, 0.5)).toEqual([200, 0, 0]);
 });
 
 test("test_picker_card_follows_the_mouse_pins_on_click_and_goes_on_esc", async ({
@@ -418,14 +410,15 @@ test("test_picker_card_follows_the_mouse_pins_on_click_and_goes_on_esc", async (
 	await expect(card).toBeVisible();
 	await expect(card).toHaveAttribute("data-pinned", "false");
 	await expect(card).toHaveAttribute("data-color", centre);
-	// the five paints are listed, and their shares add up to 100%
-	let total = 0;
+	// the paints are listed in whole parts, with no percent and no hex line
 	for (const id of PAINTS.map((p) => p.id)) {
 		const row = page.getByTestId(`picker-${id}`);
 		await expect(row).toBeVisible();
-		total += Number(await row.getAttribute("data-share"));
+		expect(await row.getAttribute("data-parts")).toMatch(/^\d+$/);
+		await expect(row).not.toContainText("%");
 	}
-	expect(total).toBeCloseTo(1, 2);
+	await expect(page.getByTestId("picker-parts")).toContainText("Parts:");
+	await expect(card).not.toContainText(centre);
 	await expect(page.getByTestId("picker-verdict")).toHaveText(
 		/same to the eye|close match|nearest mix/,
 	);
@@ -454,16 +447,13 @@ test("test_an_area_is_the_average_in_linear_light_and_a_point_is_the_pixel", () 
 		i < 10 ? [0, 0, 0, 255] : [255, 255, 255, 255],
 	);
 	const photo = picture(20, 1, px);
-	const none = { base: null, edges: null, grid: null };
+	const none = { base: null, grid: null };
 	// a point is the pixel
-	expect(colorAround(photo, none, false, false, 3.5, 0.5, 0)).toEqual([
-		0, 0, 0,
-	]);
+	expect(colorAround(photo, none, false, 3.5, 0.5, 0)).toEqual([0, 0, 0]);
 	// an area on the edge is half the light, which is sRGB 188 and not 128
 	const mid = colorAround(
 		photo,
 		none,
-		false,
 		false,
 		10,
 		0.5,
@@ -471,8 +461,8 @@ test("test_an_area_is_the_average_in_linear_light_and_a_point_is_the_pixel", () 
 	) as unknown as number[];
 	for (const c of mid) expect(Math.abs(c - 188)).toBeLessThanOrEqual(12);
 	// a flat area is its color; off the photo it is null
-	expect(colorAround(photo, none, false, false, 3, 0.5, 2)).toEqual([0, 0, 0]);
-	expect(colorAround(photo, none, false, false, 25, 0.5, 2)).toBeNull();
+	expect(colorAround(photo, none, false, 3, 0.5, 2)).toEqual([0, 0, 0]);
+	expect(colorAround(photo, none, false, 25, 0.5, 2)).toBeNull();
 });
 
 /** The middle of the shown photo, in page px. */
@@ -481,7 +471,7 @@ async function middle(page: import("@playwright/test").Page) {
 	return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 }
 
-test("test_a_held_card_copies_lets_go_and_averages_an_area", async ({
+test("test_a_held_card_copies_lets_go_and_shows_the_munsell_value", async ({
 	studio,
 	context,
 }) => {
@@ -503,12 +493,13 @@ test("test_a_held_card_copies_lets_go_and_averages_an_area", async ({
 		"dries a little darker",
 	);
 
-	// the area is a real choice; one card sample size is picked at a time
-	const area = page.getByTestId("picker-area");
-	await expect(area.getByRole("radio", { name: "Small" })).toBeChecked();
-	await area.getByRole("radio", { name: "Large" }).click();
-	await expect(area.getByRole("radio", { name: "Large" })).toBeChecked();
-	await expect(card).toHaveAttribute("data-pinned", "true");
+	// the sample patch is fixed: no area choice; the card shows the Munsell value of its color
+	await expect(page.getByTestId("picker-area")).toHaveCount(0);
+	const color = (await card.getAttribute("data-color")) as string;
+	const rgb = [1, 3, 5].map((i) => Number.parseInt(color.slice(i, i + 2), 16));
+	await expect(page.getByTestId("picker-value")).toHaveText(
+		`V${munsellValue(rgb)}`,
+	);
 
 	// copy puts the recipe on the clipboard and says so
 	await page.getByTestId("picker-copy").click();
@@ -581,8 +572,9 @@ test("test_a_held_skin_color_has_a_skin_string_and_any_color_has_the_dry_hint", 
 	const skin = page.getByTestId("picker-skin");
 	await expect(skin).toBeVisible();
 	await expect(skin).toHaveAccessibleName(/skin string/i);
-	await expect(skin.getByRole("listitem")).toHaveCount(3);
-	for (const row of ["warm", "same", "cool"]) {
+	await expect(skin.getByRole("listitem")).toHaveCount(2);
+	await expect(page.getByTestId("picker-skin-same")).toHaveCount(0);
+	for (const row of ["warm", "cool"]) {
 		const r = page.getByTestId(`picker-skin-${row}`);
 		await expect(r).toHaveAttribute("data-mix", /^#[0-9a-f]{6}$/);
 		await expect(r).toContainText(/\d (white|yellow|red|lake|phthalo)/i);
@@ -659,9 +651,7 @@ test("test_shapes_legend_swatch_holds_a_pile_color", async ({ studio }) => {
 	);
 });
 
-test("test_a_strip_swatch_holds_its_color_and_a_pencil_swatch_holds_its_grade", async ({
-	studio,
-}) => {
+test("test_a_strip_swatch_holds_its_color", async ({ studio }) => {
 	const { page } = studio;
 	await studio.openSynthetic(480, 640, "strip.png");
 	await studio.base("values");
@@ -673,12 +663,4 @@ test("test_a_strip_swatch_holds_its_color_and_a_pencil_swatch_holds_its_grade", 
 	await expect(page.getByTestId("picker-card").getByRole("heading")).toHaveText(
 		/^Paint mix · V\d+$/,
 	);
-	await page.keyboard.press("Escape");
-	await studio.base("pencil");
-	await page.keyboard.press("Escape");
-	const row = page.getByTestId("legend-strip").getByTestId("legend-swatch");
-	await expect(row.first()).toBeVisible();
-	const grade = await row.first().getAttribute("data-grade");
-	await row.first().getByRole("button").click();
-	await expect(page.getByTestId("picker-card")).toContainText(grade ?? "");
 });

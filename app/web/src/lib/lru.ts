@@ -19,7 +19,10 @@ export function keepNewest<K, V>(
 /** A small least-recently-used map: a read or a write makes the key the newest. */
 export class Lru<V> {
 	private map = new Map<string, V>();
-	constructor(private readonly size: number) {}
+	private readonly size: number;
+	constructor(size: number) {
+		this.size = size;
+	}
 	get(id: string): V | undefined {
 		const v = this.map.get(id);
 		if (v !== undefined) {

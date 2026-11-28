@@ -7,8 +7,8 @@ into deterministic metrics. Each metric reads a photo and the Values map or the 
 a pass range, the sources behind it and how strong that evidence is. Tags such as [A8] point to the numbered source lists at the end of the research doc
 (A perception, B paint, C process).
 
-The scorer is `bench/value-eval/score.py` ([README](../../bench/value-eval/README.md)). It is
-bench-only code and is never shipped.
+The scorer was `bench/value-eval/score.py`. It was bench-only code, never shipped, and was
+deleted on 2026-11-28.
 
 ## Inputs
 

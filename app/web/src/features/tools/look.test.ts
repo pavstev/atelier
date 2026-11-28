@@ -2,28 +2,13 @@
 // Run with `pnpm --dir app/web exec node --test "src/**/*.test.ts"`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PENCIL_START } from "../pencil/knobs.ts";
-import { cleanLook, LOOK } from "./look.ts";
+import { cleanLook, LOOK, VALUES_GRAY } from "./look.ts";
 
 const START = {
-	base: { kind: "photo", opacity: 100 },
-	values: { preset: 1, detail: 50, tint: 0 },
+	base: { kind: "photo" },
+	values: { preset: 1, detail: 50 },
 	shapes: { step: 3, detail: 50 },
-	pencil: PENCIL_START,
-	edges: { on: false, opacity: 100, mode: 0, amount: 67, width: 5, even: 50 },
-	grid: {
-		on: false,
-		opacity: 100,
-		mode: 2,
-		cells: 6,
-		unit: 0,
-		cm: 5,
-		width: 2,
-		group: 2,
-		center: false,
-		contrast: true,
-		color: "#ffffff",
-	},
+	grid: { on: false, opacity: 100, cm: 5 },
 };
 
 test("the start values are the ones the app always had", () => {
@@ -35,11 +20,11 @@ test("a save that is not an object gives the start values", () => {
 		assert.deepEqual(cleanLook(raw), START);
 });
 
-test("an old save, before the Pencil knobs, loads with the start values for them", () => {
-	const old = { base: { kind: "values", opacity: 60 }, values: { preset: 3 } };
+test("a partial save loads with the start values for the rest", () => {
+	const old = { base: { kind: "values" }, values: { preset: 3 } };
 	assert.deepEqual(cleanLook(old), {
 		...START,
-		base: { kind: "values", opacity: 60 },
+		base: { kind: "values" },
 		values: { ...START.values, preset: 3 },
 	});
 });
@@ -48,67 +33,63 @@ test("a part that is not an object gives its start values, the others stay", () 
 	const out = cleanLook({
 		values: 5,
 		shapes: null,
-		edges: "x",
 		grid: [1, 2],
-		base: { kind: "shapes", opacity: 50 },
+		base: { kind: "shapes" },
 	});
-	assert.deepEqual(out, { ...START, base: { kind: "shapes", opacity: 50 } });
+	assert.deepEqual(out, { ...START, base: { kind: "shapes" } });
 });
 
 test("a bad value falls back to its start, the good ones stay", () => {
 	const out = cleanLook({
-		base: { kind: "oil", opacity: 9 }, // unknown kind, under the least opacity
-		values: { preset: 6, detail: 50.5, tint: "1" },
+		base: { kind: "oil" }, // unknown kind
+		values: { preset: 5, detail: 50.5 }, // preset past Gray, detail not whole
 		shapes: { step: Number.POSITIVE_INFINITY, detail: Number.NaN },
-		edges: { on: 1, opacity: 101, mode: 4, amount: -1, width: 0, even: 80 },
-		grid: {
-			on: true,
-			opacity: 10,
-			mode: 3,
-			cells: 7, // not one of the steps
-			unit: 2,
-			cm: 7,
-			width: 17,
-			group: 3,
-			center: "yes",
-			contrast: false,
-			color: "red",
-		},
+		grid: { on: true, opacity: 10, cm: 7 }, // 7 is not a step in cm
 	});
 	assert.deepEqual(out, {
 		...START,
-		edges: { ...START.edges, even: 80 },
-		grid: { ...START.grid, on: true, opacity: 10, contrast: false },
+		grid: { ...START.grid, on: true, opacity: 10 },
 	});
+});
+
+test("the Gray preset is kept", () => {
+	assert.equal(VALUES_GRAY, 4);
+	assert.equal(
+		cleanLook({ values: { preset: VALUES_GRAY } }).values.preset,
+		VALUES_GRAY,
+	);
+});
+
+test("a cut base, a cut preset and the cut parts of an old save are dropped", () => {
+	for (const kind of ["paper", "pencil"])
+		assert.equal(cleanLook({ base: { kind } }).base.kind, "photo");
+	assert.equal(cleanLook({ values: { preset: 6 } }).values.preset, 1);
+	const old = {
+		edges: { on: true },
+		pencil: { look: 1 },
+		values: { preset: 2, detail: 10, tint: 1 },
+		grid: { on: true, opacity: 55, cm: 3, mode: 1, cells: 50, unit: 1 },
+	};
+	assert.deepEqual(cleanLook(old), {
+		...START,
+		values: { preset: 2, detail: 10 },
+		grid: { on: true, opacity: 55, cm: 3 },
+	});
+});
+
+test("an old Base opacity is ignored, and the save still loads", () => {
+	const out = cleanLook({ base: { kind: "values", opacity: 40 } });
+	assert.deepEqual(out.base, { kind: "values" });
 });
 
 test("a good save is kept whole, and unknown keys are dropped", () => {
 	const save = {
-		base: { kind: "pencil", opacity: 10 },
-		values: { preset: 5, detail: 0, tint: 1 },
+		base: { kind: "shapes" },
+		values: { preset: 3, detail: 0 },
 		shapes: { step: 0, detail: 100 },
-		pencil: { ...PENCIL_START, look: 4, step: 8 },
-		edges: { on: true, opacity: 100, mode: 2, amount: 0, width: 10, even: 0 },
-		grid: {
-			on: true,
-			opacity: 55,
-			mode: 1,
-			cells: 50,
-			unit: 1,
-			cm: 10,
-			width: 16,
-			group: 4,
-			center: true,
-			contrast: false,
-			color: "#A0b1C2",
-		},
+		grid: { on: true, opacity: 55, cm: 10 },
 	};
 	assert.deepEqual(cleanLook({ ...save, extra: 1 }), save);
-	const out = cleanLook({ base: { kind: "photo", opacity: 100, extra: 1 } });
+	const out = cleanLook({ base: { kind: "photo", extra: 1 } });
 	assert.equal(Object.hasOwn(out.base, "extra"), false);
-});
-
-test("a saved Pencil look 2 (Zones) loads as Tone inside the look", () => {
-	assert.equal(cleanLook({ pencil: { look: 2, mask: 12 } }).pencil.look, 0);
-	assert.equal(cleanLook({ pencil: { look: 2, mask: 12 } }).pencil.mask, 12);
 });

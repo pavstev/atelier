@@ -85,7 +85,7 @@ export function photosDb<T = undefined>(
 	use: (photos: IDBObjectStore) => IDBRequest<T> | undefined,
 ): Promise<T> {
 	return page.evaluate<T>(`new Promise((ok, bad) => {
-		const open = indexedDB.open("atelier", 2);
+		const open = indexedDB.open("atelier", 3);
 		open.onerror = () => bad(open.error);
 		open.onsuccess = () => {
 			const tx = open.result.transaction("photos", ${JSON.stringify(mode)});
@@ -168,47 +168,17 @@ export function readCanvas<T>(
 /** The photo the layer specs draw. */
 export const MAIN_PHOTO = join(PHOTOS_DIR, "mona-lisa-2400.jpg");
 
-/** The stacked layers: the base (Values or Shapes), Edges and Grid. */
+/** The stacked layers: the base (Values or Shapes) and Grid. */
 export type LayerId = StageId;
 export type BaseKind = Look["base"]["kind"];
 
 type Stats = { w: number; h: number; hash: number; min: number; max: number };
 
-/** The tool whose card holds a control: Edges, Grid, or the Base card for the rest. */
+/** The tool whose card holds a control: Grid, or the Base card for the rest. */
 function toolOf(testid: string): LayerId {
 	const id = testid.replace(/^(layer|opacity)-/, "");
-	if (id.startsWith("edges")) return "edges";
 	if (id.startsWith("grid")) return "grid";
 	return "base";
-}
-
-/** The three tabs of the Pencil card. */
-export type PencilTab = "look" | "effects" | "pencils";
-
-/** The tab each control of the Pencil card lives in; the ones not listed are in Look. */
-export const TAB_OF: Record<string, PencilTab> = {
-	"pencil-smudge": "effects",
-	"pencil-lift": "effects",
-	"pencil-cross": "effects",
-	"pencil-darks": "effects",
-	"pencil-local": "effects",
-	"pencil-grain": "effects",
-	"pencil-paper": "effects",
-	"pencil-hatch-angle": "effects",
-	"pencil-hatch-density": "effects",
-	"pencil-suggest-count": "pencils",
-	"pencil-suggest": "pencils",
-	"pencil-grades": "pencils",
-};
-
-/** Opens the Base card and one of its Pencil tabs. */
-export async function openTab(studio: Studio, name: PencilTab) {
-	await studio.tool("base");
-	await studio.page.getByTestId(`pencil-tab-${name}`).click();
-	await expect(studio.page.getByTestId(`pencil-tab-${name}`)).toHaveAttribute(
-		"aria-selected",
-		"true",
-	);
 }
 
 export class Studio {
@@ -266,17 +236,6 @@ export class Studio {
 
 	/** Opens the card of a tool (its bar button) and waits for it; a card already open stays. */
 	async tool(id: LayerId) {
-		// on a phone a sheet covers the bar, so an open one is closed with Esc first
-		const other = this.page.locator(
-			`[data-testid=tool-popup]:not([data-tool=${id}])`,
-		);
-		if (
-			(this.page.viewportSize()?.width ?? 1280) < 768 &&
-			(await other.count())
-		) {
-			await this.page.keyboard.press("Escape");
-			await other.waitFor({ state: "detached" });
-		}
 		const card = this.page.locator(`[data-testid=tool-popup][data-tool=${id}]`);
 		// A card that was just closed (a press outside it, Esc) stays in the page while its exit
 		// animation runs, with `data-exiting` on its popover. Wait for it to go: counting it as open
@@ -287,20 +246,10 @@ export class Studio {
 		if ((await card.count()) === 0)
 			await this.page.locator(`[data-testid=tool-${id}]`).click();
 		await card.waitFor();
-		// A sheet slides in by scrolling. Playwright's own scroll-into-view during that slide would
-		// snap it shut, so wait until it rests on the bottom edge of the window.
-		const height = this.page.viewportSize()?.height ?? 900;
-		if ((this.page.viewportSize()?.width ?? 1280) < 768)
-			await expect
-				.poll(async () => {
-					const box = await card.boundingBox();
-					return box ? Math.round(box.y + box.height) : -1;
-				})
-				.toBe(height);
 	}
 
 	/** Picks an item of the zoom menu. */
-	async zoom(item: "fit" | "actual" | "200" | "real" | "unlock") {
+	async zoom(item: "fit" | "actual" | "200") {
 		await this.page.locator("[data-testid=zoom-menu]").click();
 		await this.page.locator(`[data-testid=zoom-${item}]`).click();
 	}
@@ -311,8 +260,8 @@ export class Studio {
 		return this.page.locator(`[data-testid=${testid}] input`).isChecked();
 	}
 
-	/** Turns Edges or Grid on or off. On waits for its picture. Does nothing if it is already so. */
-	async layer(id: "edges" | "grid", on: boolean) {
+	/** Turns Grid on or off. On waits for its picture. Does nothing if it is already so. */
+	async layer(id: "grid", on: boolean) {
 		if ((await this.isOn(`layer-${id}`)) === on) return;
 		const click = () => this.page.locator(`[data-testid=layer-${id}]`).click();
 		if (on) {
@@ -328,12 +277,12 @@ export class Studio {
 		}
 	}
 
-	/** Presses the main part of the Edges or Grid bar button (not its chevron). It opens no card. */
-	toggle(id: "edges" | "grid") {
+	/** Presses the main part of the Grid bar button (not its chevron). It opens no card. */
+	toggle(id: "grid") {
 		return this.page.locator(`[data-testid=toggle-${id}]`).click();
 	}
 
-	/** Picks the base: Photo and Paper draw nothing, Values and Shapes wait for their picture. */
+	/** Picks the base: Photo draws nothing, Values and Shapes wait for their picture. */
 	async base(kind: BaseKind) {
 		await this.tool("base");
 		const pick = () =>
@@ -343,7 +292,7 @@ export class Studio {
 				.nth(BASES.findIndex((b) => b.id === kind))
 				.click();
 		const canvas = this.page.locator("[data-testid=layer-canvas-base]");
-		if (kind === "photo" || kind === "paper") {
+		if (kind === "photo") {
 			await pick();
 			await canvas.waitFor({ state: "detached", timeout: 10_000 });
 			return;
@@ -353,13 +302,10 @@ export class Studio {
 	}
 
 	/**
-	 * Sets a knob. A slider gets the value itself. A row of buttons or a list gets the index of
-	 * its option. A `pencil-*` knob first gets its tab of the Pencil card (`TAB_OF`).
-	 * Waits for the layer to draw again.
+	 * Sets a knob. A slider gets the value itself. A row of buttons gets the index of its option. Waits for the layer to draw again.
 	 */
 	async knob(id: string, value: string | number) {
-		if (id.startsWith("pencil-")) await openTab(this, TAB_OF[id] ?? "look");
-		else await this.tool(toolOf(id));
+		await this.tool(toolOf(id));
 		const root = this.page.locator(`[data-testid=${id}]`);
 		const range = root.locator("input[type=range]");
 		if ((await range.count()) > 0) {
@@ -367,20 +313,11 @@ export class Studio {
 			return;
 		}
 		// a row of buttons: click the one at the index
-		const radios = root.getByRole("radio");
-		if ((await radios.count()) > 0) {
-			await this.drawn(() => radios.nth(Number(value)).click());
-			return;
-		}
-		// a list: open it and pick the option
-		await this.drawn(async () => {
-			await root.locator("button").first().click();
-			await this.page.getByRole("option").nth(Number(value)).click();
-		});
+		await this.drawn(() => root.getByRole("radio").nth(Number(value)).click());
 	}
 
-	/** Sets an opacity slider (10 to 100). It does not draw again, so it does not wait. */
-	async opacity(id: LayerId, value: number) {
+	/** Sets the Grid opacity slider (10 to 100). It does not draw again, so it does not wait. */
+	async opacity(id: "grid", value: number) {
 		await this.tool(id);
 		await setRange(
 			this.page.locator(`[data-testid=opacity-${id}] input[type=range]`),

@@ -1,7 +1,7 @@
 // Adds photos to the list. The first one that opens is shown; the others only join the list (each is
-// decoded once for its tile and preview and then let go, one at a time, so the memory stays small).
-// A photo with the same bytes as one in the list (the same SHA-256; a row saved before hashes is
-// matched by name and size until it gets one) replaces it, so there are no duplicates, and two
+// decoded once for its tiny preview and then let go, one at a time, so the memory
+// stays small). A photo with the same bytes as one in the list (the same SHA-256; a row or file with
+// no hash is matched by name and size) replaces it, so there are no duplicates, and two
 // different photos that share a name and a size both stay. A file that does not open does not stop
 // the others; the names that failed are told together.
 import { loadPhoto as sendPhoto } from "@/draw/coreClient";
@@ -9,14 +9,8 @@ import { sha256Hex } from "@/lib/bytes";
 import { errText } from "@/lib/util";
 import { whileBusy } from "@/pwa/busy";
 import { loadPhoto as decodePhoto } from "./photo";
-import {
-	type Doc,
-	type DocsAction,
-	decoded,
-	saveFile,
-	savePreview,
-} from "./store";
-import { previewOf, thumbnail } from "./thumb";
+import { type Doc, type DocsAction, decoded, saveFile } from "./store";
+import { thumbnail } from "./thumb";
 import type { Clear, Fail } from "./useMessages";
 
 /** What adding needs from the photo session. */
@@ -30,8 +24,6 @@ type AddContext = {
 	show: (id: string, img: ImageData) => void;
 	fail: Fail;
 	clear: Clear;
-	/** The folder the new photos go into, "" for the top. */
-	folder: string;
 };
 
 const sameNameAndSize = (a: { name: string; size: number }, b: File) =>
@@ -52,14 +44,11 @@ const newDoc = (
 	height: img.height,
 	at,
 	thumb: "",
-	tile: false,
-	preview: false,
 	hash: "",
-	folder: "",
 	...more,
 });
 
-/** Keeps the file and makes the tile and the bigger preview of a photo that joins without showing. */
+/** Keeps the file and makes the tiny preview of a photo that joins without showing. */
 async function prepareJoin(
 	id: string,
 	file: File,
@@ -68,14 +57,8 @@ async function prepareJoin(
 ): Promise<Partial<Doc>> {
 	const saved = saveFile(id, file);
 	const thumb = await thumbnail(img);
-	const big = await previewOf(img);
 	await saved;
-	return {
-		hash,
-		thumb,
-		tile: thumb !== "",
-		preview: big !== null && (await savePreview(id, big)),
-	};
+	return { hash, thumb };
 }
 
 /** Adds photos. The page does not reload for a new version until the saves are done (`pwa/busy`). */
@@ -96,8 +79,6 @@ async function addAll(files: File[], c: AddContext) {
 	const seenHashes = new Set<string>();
 	const rest: Doc[] = [];
 	const replaced = new Map<string, Partial<Doc>>();
-	/** Photos that were in the list already; a drop on a folder moves them into it. */
-	const reused = new Set<string>();
 	const miss = (file: File, e: unknown) => {
 		failed.push(file.name);
 		reason ||= errText(e);
@@ -124,14 +105,13 @@ async function addAll(files: File[], c: AddContext) {
 			hash && d.hash ? d.hash === hash : sameNameAndSize(d, file),
 		);
 		const id = old?.id ?? crypto.randomUUID();
-		if (old) reused.add(id);
 		if (old) decoded.delete(id);
 		/** The photo joins the list without showing. */
 		const join = async () => {
 			const more = await prepareJoin(id, file, img, hash);
 			if (old)
 				replaced.set(id, { ...more, width: img.width, height: img.height });
-			else rest.push(newDoc(id, file, img, at, { ...more, folder: c.folder }));
+			else rest.push(newDoc(id, file, img, at, more));
 		};
 		if (firstId !== null || me !== c.latest.current) {
 			await join();
@@ -152,7 +132,7 @@ async function addAll(files: File[], c: AddContext) {
 		saving.push(saveFile(id, file));
 		c.apply({
 			type: "show",
-			doc: newDoc(id, file, img, at, { hash, folder: c.folder }),
+			doc: newDoc(id, file, img, at, { hash }),
 		});
 		c.show(id, img);
 	}
@@ -160,8 +140,6 @@ async function addAll(files: File[], c: AddContext) {
 	if (rest.length > 0 || replaced.size > 0)
 		// new ones go right under the photo that was shown, in the order they were picked
 		c.apply({ type: "join", rest, replaced, at, after: firstId });
-	if (c.folder !== "" && reused.size > 0)
-		c.apply({ type: "move", ids: reused, folder: c.folder });
 	if (failed.length > 0)
 		c.fail("open", `Could not open ${failed.join(", ")}: ${reason}`);
 }

@@ -11,10 +11,9 @@ paths:
 | Fact | Its home |
 |---|---|
 | The pitch, privacy, quick start | `README.md` |
-| What the app does, control by control; how the web app is built | `docs/web-app.md` |
+| What the app does, control by control; how the web app is built (the path of a photo, the parts, state) | `docs/web-app.md` |
 | How the UI looks and behaves: layout, surfaces, widgets, test ids | `DESIGN.md` |
 | How each part draws | `docs/how-it-works/` |
-| How the parts fit | `ARCHITECTURE.md` |
 | Setup, checks, contribution rules | `CONTRIBUTING.md` |
 | Tests, release, bench | `docs/development/` |
 | Rules and dropped features for AI tools | `AGENTS.md` |

@@ -1,5 +1,5 @@
 // The Size choice of the photo on screen, kept saved per photo, and the photo the layers get: the
-// whole photo, or (Fit to paper) a cut of it in the paper shape. The stored original is never cut.
+// whole photo, or (Cut photo to paper, on at the start) a cut of it in the paper shape. The stored original is never cut.
 import { useCallback, useMemo } from "react";
 import { KEYS, loadJson, usePersisted } from "@/lib/storage";
 import { cropImage } from "./crop";
@@ -21,7 +21,7 @@ export type SizeState = {
 };
 
 /**
- * The choice of the photo `id` and the pixels to draw: `framed` is `photo` itself unless Fit to paper
+ * The choice of the photo `id` and the pixels to draw: `framed` is `photo` itself unless the cut to paper
  * is on and the photo has another shape, then a cut of it (made again only when the photo or the
  * choice changes).
  */

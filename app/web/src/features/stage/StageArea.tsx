@@ -1,13 +1,12 @@
 // The middle of the screen: the stage with the photo, the bottom bar, the handle on the panel edge,
-// the error banner and the color picker. It owns the zoom and pan (`useViewport`) and the Lock, so a
-// drag or a wheel turn draws this part only and not the whole page.
+// the error banner and the color picker. It owns the zoom and pan (`useViewport`), so a drag or a
+// wheel turn draws this part only and not the whole page.
 import { Button } from "@heroui/react";
 import { type ReactNode, type RefObject, useEffect, useState } from "react";
 import { useFacts } from "@/draw/facts";
-import type { Level } from "@/features/pencil/grades";
-import { AREA_START } from "@/features/picker/area";
 import type { Fixed } from "@/features/picker/Picker";
 import PickerLazy, { preloadPicker } from "@/features/picker/PickerLazy";
+import { gridMilli as gridMilliOf, shownWidthCm } from "@/features/size/paper";
 import type { SizeState } from "@/features/size/useSize";
 import {
 	LAYOUT,
@@ -22,7 +21,6 @@ import {
 import { ICON_BUTTON, IconButton, Tip } from "@/ui/icons";
 import EdgeHandle from "./EdgeHandle";
 import LegendStrip from "./LegendStrip";
-import { lockedWidth, useLock } from "./lockZoom";
 import ResizeHandle from "./ResizeHandle";
 import Stage from "./Stage";
 import StageBar from "./StageBar";
@@ -46,11 +44,7 @@ export default function StageArea(p: {
 	layers: Layers;
 	look: Look;
 	onLook: SetLook;
-	/** The Pencil levels once drawn; the picker names the grade of a spot from them. */
-	levels?: Level[] | null;
-	/** The level By pencil is drawn up to (an index into `levels`), or none. */
-	mark?: number | null;
-	/** The legend of Values, Shapes or Pencil, shown in the strip at the top of the stage. */
+	/** The legend of Values or Shapes, shown in the column at the right edge of the stage. */
 	legend?: ReactNode;
 	layout: Layout;
 	onLayout: SetLayout;
@@ -65,7 +59,6 @@ export default function StageArea(p: {
 }) {
 	const { look, layout, photo } = p;
 	const drawn = useFacts();
-	const [lock, setLock] = useLock();
 	const see = useSeePhoto();
 	const hold = see.on;
 	const onHold = (down: boolean, completed = true) =>
@@ -83,23 +76,26 @@ export default function StageArea(p: {
 		return () => clearTimeout(t);
 	}, [p.photoId]);
 	const [picking, setPicking] = useState(false);
-	// the Mac app keeps the legend out of the way until the bar button shows it
-	const mac = document.documentElement.dataset.shell === "mac";
-	const [legendOn, setLegendOn] = useState(false);
-	const [area, setArea] = useState(AREA_START);
 	// a color held from the legend turns the picker on
 	const [seen, setSeen] = useState<Fixed | null>(null);
 	if (p.picked !== seen) {
 		setSeen(p.picked);
 		if (p.picked) setPicking(true);
 	}
-	const viewport = useViewport(photo, p.photoId, lock.on, lockedWidth(lock));
+	const viewport = useViewport(photo, p.photoId);
+	// the squares of the Grid across the width, for its labels (the same count the Grid call gets)
+	const gridMilli =
+		look.grid.on && p.size.whole
+			? gridMilliOf(
+					shownWidthCm(p.size.choice, p.size.whole.width, p.size.whole.height),
+					look.grid.cm,
+				)
+			: null;
 	const toggle = () =>
 		p.onLayout((l) => ({ ...l, panels: { left: !l.panels.left } }));
 	useShortcuts({
 		hasPhoto: photo !== null,
 		onHold,
-		onPan: viewport.pan,
 		onPanel: toggle,
 	});
 	const widthOf = (w: number) =>
@@ -107,12 +103,11 @@ export default function StageArea(p: {
 	return (
 		<main className="flex min-w-0 flex-1 flex-col">
 			<div
-				// the free stage starts right of the open panel (a wide window); the Add photo button
-				// shows while the panel is hidden, so the legend strip keeps clear of it
-				className={`@container relative min-h-0 flex-1 [--free-left:0px] ${
+				// the free stage starts right of the open panel (a wide window)
+				className={`@container relative min-h-0 flex-1 ${
 					layout.panels.left
-						? "[--legend-gap:3.5rem]"
-						: "[--legend-gap:0.5rem] md:[--free-left:calc(var(--panel-gap)+min(var(--left-w),50vw)+var(--panel-gap))]"
+						? "[--free-left:0px]"
+						: "[--free-left:calc(var(--panel-gap)+min(var(--left-w),50vw)+var(--panel-gap))]"
 				}`}
 			>
 				{p.errors.length > 0 && (
@@ -143,9 +138,9 @@ export default function StageArea(p: {
 				<Stage
 					photo={photo}
 					layers={p.layers}
-					paper={look.base.kind === "paper"}
 					hold={hold}
 					viewport={viewport}
+					gridMilli={gridMilli}
 					onOpen={p.onOpen}
 					onFiles={p.onFiles}
 				/>
@@ -154,16 +149,10 @@ export default function StageArea(p: {
 						box={viewport.box}
 						photo={photo}
 						layers={p.layers}
-						paper={look.base.kind === "paper"}
 						hold={hold}
 						view={viewport.view}
-						pencil={look.base.kind === "pencil"}
-						levels={p.levels ?? null}
-						mark={p.mark ?? null}
 						fixed={p.picked}
 						onFixed={p.onPicked}
-						area={area}
-						onArea={setArea}
 					/>
 				)}
 				<EdgeHandle hidden={layout.panels.left} onToggle={toggle} />
@@ -178,9 +167,7 @@ export default function StageArea(p: {
 						onReset={() => widthOf(LAYOUT.widths.left)}
 					/>
 				)}
-				{photo && p.legend && (!mac || legendOn) && (
-					<LegendStrip dock={mac}>{p.legend}</LegendStrip>
-				)}
+				{photo && p.legend && <LegendStrip>{p.legend}</LegendStrip>}
 				{photo && layout.panels.left && (
 					<div className="absolute top-14 left-3 z-(--z-bar)">
 						<IconButton
@@ -196,8 +183,6 @@ export default function StageArea(p: {
 				)}
 				{photo && (
 					<StageBar
-						lock={lock}
-						onLock={setLock}
 						zoom={viewport.view.zoom}
 						onHold={onHold}
 						seeLatched={see.latched}
@@ -205,7 +190,6 @@ export default function StageArea(p: {
 						onZoomTo={viewport.zoomTo}
 						look={look}
 						onLook={p.onLook}
-						photo={photo}
 						size={p.size}
 						picking={picking}
 						picked={p.picked}
@@ -213,14 +197,6 @@ export default function StageArea(p: {
 							setPicking(on);
 							if (!on) p.onPicked(null);
 						}}
-						legend={
-							mac && p.legend
-								? {
-										on: legendOn,
-										onToggle: () => setLegendOn((v) => !v),
-									}
-								: undefined
-						}
 					/>
 				)}
 				{photo && (

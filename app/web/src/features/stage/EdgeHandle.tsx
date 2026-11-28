@@ -12,13 +12,12 @@ export default function EdgeHandle(p: {
 	// the panel folds toward the left; a hidden one opens toward the right
 	return (
 		<div
-			className={`group/edge absolute top-1/2 left-0 z-(--z-drawer) flex h-16 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center ${
+			className={`group/edge absolute top-1/2 z-(--z-drawer) flex h-16 w-5 -translate-y-1/2 items-center ${
 				p.hidden
-					? ""
-					: // a phone drawer has no handle (its invisible box would sit over the drawer edge); a wide
-						// window puts it right of the resize line (4 px each side of the edge), so a drag on the
-						// middle of the edge resizes
-						"max-md:hidden md:left-[calc(var(--panel-gap)+min(var(--left-w),50vw)+4px)] md:translate-x-0 md:justify-start"
+					? "left-0 -translate-x-1/2 justify-center"
+					: // right of the resize line (4 px each side of the edge), so a drag on the middle of the
+						// edge resizes
+						"left-[calc(var(--panel-gap)+min(var(--left-w),50vw)+4px)] justify-start"
 			}`}
 		>
 			<IconButton

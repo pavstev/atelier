@@ -20,8 +20,6 @@ const ICONS = {
 		"M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM8 2.5v11M8 5.5h2M8 8h2.8M8 10.5h2",
 	shapes: "M2.5 13.5L7 3.5l4.5 10zM9.5 6.5h4v4h-4z",
 	paper: "M4 2.5h5.5L12.5 5.5v8H4zM9.5 2.5v3h3",
-	edges: "M2.5 12c1.5-6 3-8.5 5-8.5s.5 7 3 7c1.5 0 2-2 3-4.5",
-	size: "M2 5h12v6H2zM4.5 5v2.5M7 5v1.5M9.5 5v2.5M12 5v1.5",
 	list: "M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01",
 	pipette:
 		"M11 1.8l3.2 3.2-1.6 1.6-3.2-3.2zM9.8 4.7L3.5 11v1.5H5l6.3-6.3M3.5 12.5l-1 1.5",
@@ -32,7 +30,6 @@ const ICONS = {
 	right: "M6 3l5 5-5 5",
 	folder: "M2 4.5h4l1.5 1.5H14v7H2z",
 	move: "M2.5 8h8M7.5 5l3 3-3 3M13.5 3.5v9",
-	legend: "M2.5 5h11v6h-11zM6.2 5v6M9.8 5v6",
 } as const;
 
 export type IconName = keyof typeof ICONS;

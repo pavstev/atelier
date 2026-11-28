@@ -1,6 +1,6 @@
-// The Size tool's numbers: the table of papers and canvases, the cm of a choice, the crop rectangle of a
-// photo for a paper shape, the preview rectangles, the one-line fact and the cleaning of a save. No React
-// and no DOM, so a node test can load it. The choice is kept per photo (`useSize.ts`).
+// The paper numbers of the Grid card: the table of papers and canvases, the cm of a choice, the crop
+// rectangle of a photo for a paper shape, the one-line fact and the cleaning of a save. No React and no
+// DOM, so a node test can load it. The choice is kept per photo (`useSize.ts`).
 import { isRecord } from "../../lib/clean.ts";
 
 /** One paper or canvas, in cm, short side first (portrait). */
@@ -14,12 +14,10 @@ export type Paper = {
 	kind: "paper" | "canvas";
 };
 
-/** The chips of the card, in order: the A sizes, then the canvases (30 x 40 is the owner's, so it comes first). */
+/** The chips of the paper row, in order: A4 and A3, then the canvases (30 x 40 is the owner's). */
 export const PAPERS: readonly Paper[] = [
-	{ id: "a5", label: "A5", w: 14.8, h: 21, kind: "paper" },
 	{ id: "a4", label: "A4", w: 21, h: 29.7, kind: "paper" },
 	{ id: "a3", label: "A3", w: 29.7, h: 42, kind: "paper" },
-	{ id: "a2", label: "A2", w: 42, h: 59.4, kind: "paper" },
 	{ id: "30x40", label: "30 × 40", w: 30, h: 40, kind: "canvas" },
 	{ id: "18x24", label: "18 × 24", w: 18, h: 24, kind: "canvas" },
 	{ id: "24x30", label: "24 × 30", w: 24, h: 30, kind: "canvas" },
@@ -27,16 +25,12 @@ export const PAPERS: readonly Paper[] = [
 	{ id: "50x70", label: "50 × 70", w: 50, h: 70, kind: "canvas" },
 ];
 
-/** The id of the Custom chip. */
+/** The id of a typed size: it has no chip, typing in Width or Height makes it. */
 export const CUSTOM = "custom";
 
 /** The least and the most a paper side can be, in cm. */
 export const CM_MIN = 1;
 export const CM_MAX = 300;
-
-/** Portrait, landscape, or the shape the photo has. */
-export type Orient = "auto" | "portrait" | "landscape";
-export const ORIENTS: readonly Orient[] = ["auto", "portrait", "landscape"];
 
 /** What is kept for one photo. `w` and `h` are the Custom sides (kept even when a preset is on). */
 export type Choice = {
@@ -44,8 +38,7 @@ export type Choice = {
 	paper: string;
 	w: number;
 	h: number;
-	orient: Orient;
-	/** Fit to paper: the photo is cut to the paper shape. False is Whole photo. */
+	/** Cut photo to paper: the photo is cut to the paper shape. False shows the whole photo. */
 	fit: boolean;
 };
 
@@ -53,8 +46,7 @@ export const SIZE_START: Choice = {
 	paper: "30x40",
 	w: 30,
 	h: 40,
-	orient: "auto",
-	fit: false,
+	fit: true,
 };
 
 /** A side in cm kept between `CM_MIN` and `CM_MAX`; a number that is not finite gives `fallback`. */
@@ -72,7 +64,6 @@ const isStart = (c: Choice) =>
 	c.paper === SIZE_START.paper &&
 	c.w === SIZE_START.w &&
 	c.h === SIZE_START.h &&
-	c.orient === SIZE_START.orient &&
 	c.fit === SIZE_START.fit;
 
 /** True when `c` is the start choice (nothing to keep for the photo). */
@@ -83,7 +74,7 @@ export const paperOf = (id: string): Paper | undefined =>
 	PAPERS.find((p) => p.id === id);
 
 /** The paper in cm, width and height, for a photo of `photoW` x `photoH` px. A preset follows the
- * orientation (Like photo: landscape for a wide photo, else portrait); Custom is as typed. */
+ * shape of the photo (landscape for a wide photo, else portrait); Custom is as typed. */
 export function paperCm(
 	c: Choice,
 	photoW: number,
@@ -96,9 +87,9 @@ export function paperCm(
 			w: c.w > 0 ? clampCm(c.w) : SIZE_START.w,
 			h: c.h > 0 ? clampCm(c.h) : SIZE_START.h,
 		};
-	const wide =
-		c.orient === "landscape" || (c.orient === "auto" && photoW > photoH);
-	return wide ? { w: preset.h, h: preset.w } : { w: preset.w, h: preset.h };
+	return photoW > photoH
+		? { w: preset.h, h: preset.w }
+		: { w: preset.w, h: preset.h };
 }
 
 /** A rectangle in px. */
@@ -132,7 +123,7 @@ export function cropRect(
 	};
 }
 
-/** The crop of a photo for this choice, or null when the photo is shown whole (Whole photo, or the
+/** The crop of a photo for this choice, or null when the photo is shown whole (the cut is off, or the
  * photo already has the paper shape). */
 export function cropFor(
 	c: Choice,
@@ -158,11 +149,6 @@ export function shownWidthCm(
 	return (photoW / Math.max(photoW, photoH, 1)) * long;
 }
 
-/** The side of one Grid cell in cm: the shown width over the cells across it (the core counts the
- * cells across the width). */
-export const cellCm = (widthCm: number, cells: number): number =>
-	widthCm / Math.max(1, cells);
-
 /** A number of cm for the eye: one decimal at most, no trailing zero (21, 29.7, 6.7). */
 export const fmtCm = (n: number): string => String(Math.round(n * 10) / 10);
 
@@ -187,63 +173,19 @@ export function gridMilli(widthCm: number, stepCm: number): number {
 }
 
 /**
- * The one line under the chips. It names the paper, and the Grid cell when a Grid is on: with
- * cells (`cells` is null otherwise) the shown width over the cells, and with a Grid in cm
- * (`stepCm`, else null) the step itself. With Whole photo the cell is "about", because the photo
- * and the paper need not have the same shape.
+ * The one line under the paper row. It names the paper, and the Grid step in cm (`stepCm`, else
+ * null) when a Grid is on.
  */
 export function factText(
 	c: Choice,
 	photoW: number,
 	photoH: number,
-	cells: number | null,
 	stepCm: number | null = null,
 ): string {
 	const cm = paperCm(c, photoW, photoH);
 	const head = `${fmtCm(cm.w)} × ${fmtCm(cm.h)} cm.`;
-	if (stepCm === null && cells === null) return head;
-	const cell = fmtCm(
-		stepCm ?? cellCm(shownWidthCm(c, photoW, photoH), cells ?? 1),
-	);
-	return `${head} Grid cell: ${c.fit ? "" : "about "}${cell} cm.`;
-}
-
-/**
- * The shapes of the little picture at the top of the card, inside a `boxW` x `boxH` box. The photo
- * and the paper are both centered. Fit to paper: the photo at its own shape, the paper cut out of it
- * (the part that stays). Whole photo: the two with the same long side (the photo is not cut).
- */
-export function previewRects(
-	c: Choice,
-	photoW: number,
-	photoH: number,
-	boxW: number,
-	boxH: number,
-): { photo: Rect; paper: Rect } {
-	const cm = paperCm(c, photoW, photoH);
-	const ratio = cm.w / cm.h;
-	const side = (r: number) => (r >= 1 ? { w: 1, h: 1 / r } : { w: r, h: 1 });
-	let photo: { w: number; h: number };
-	let paper: { w: number; h: number };
-	if (c.fit) {
-		const crop = cropRect(photoW, photoH, ratio);
-		photo = { w: photoW, h: photoH };
-		paper = { w: crop.w, h: crop.h };
-	} else {
-		photo = side(photoW / Math.max(1, photoH));
-		paper = side(ratio);
-	}
-	const scale = Math.min(
-		boxW / Math.max(photo.w, paper.w),
-		boxH / Math.max(photo.h, paper.h),
-	);
-	const place = (s: { w: number; h: number }): Rect => ({
-		x: (boxW - s.w * scale) / 2,
-		y: (boxH - s.h * scale) / 2,
-		w: s.w * scale,
-		h: s.h * scale,
-	});
-	return { photo: place(photo), paper: place(paper) };
+	if (stepCm === null) return head;
+	return `${head} Grid cell: ${fmtCm(stepCm)} cm.`;
 }
 
 /** One choice read back from a save; any wrong part gives its start value. */
@@ -265,8 +207,7 @@ export function cleanChoice(raw: unknown): Choice {
 			typeof r.h === "number" && r.h <= 0 ? undefined : r.h,
 			SIZE_START.h,
 		),
-		orient: ORIENTS.find((o) => o === r.orient) ?? SIZE_START.orient,
-		fit: r.fit === true,
+		fit: typeof r.fit === "boolean" ? r.fit : SIZE_START.fit,
 	};
 }
 

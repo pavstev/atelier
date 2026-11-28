@@ -1,14 +1,11 @@
 // The color picker over the stage. While it is on, the cursor is a crosshair, a ring shows the area
 // that is read, and a card follows the mouse: the color on the left (the top half is the photo, the
-// bottom half is what the recipe makes) and, on the right, how much of each paint to mix for it.
+// bottom half is what the recipe makes) and, on the right, how many parts of each paint to mix for it.
 // A click or a tap holds the card at that spot of the photo (it stays there while you zoom or move
-// the photo). A held card is a real control: copy the recipe, let it go, pick how big an area to
-// average. A held skin color also shows its skin string (a warm, a same and a cool mix), and every
-// held card says that acrylic dries darker. Esc lets it go. A swatch of the Values or Shapes legend
-// holds its color in the card too.
-// With the Pencil base the card is a pencil card instead: no paint mix, but the grade of the spot
-// (the nearest level of the Pencil legend by lightness), a hint and how hard to press. The area is
-// never smaller than Small there, because the drawing look has grain that only a patch averages out.
+// the photo). A held card is a real control: copy the recipe, let it go. The card also shows the
+// Munsell value (V0 to V10) of the color. The recipe is in whole parts. A held skin color also shows
+// its skin string (a warm and a cool mix), and every held card says that acrylic dries darker. Esc
+// lets it go. A swatch of the Values or Shapes legend holds its color in the card too.
 // The card reads the shown picture, whatever the base is. A drag still moves the photo.
 // Keyboard: the stage takes the focus, the arrow keys move the probe (Shift for big steps) and
 // Enter holds the color. A screen reader hears the held recipe as a status message.
@@ -21,18 +18,10 @@ import {
 	useRef,
 	useState,
 } from "react";
-import {
-	gradeWords,
-	type Level,
-	nearestLevel,
-	pressureWords,
-} from "@/features/pencil/grades";
 import type { Layers } from "@/features/tools/settings";
-import { Segment } from "@/ui/fields";
 import { IconButton } from "@/ui/icons";
 import { ARROWS, tapListeners } from "@/ui/pointer";
-import { AREA_START } from "./area";
-import { css, hex, ink } from "./color";
+import { css, hex, ink, munsellValue } from "./color";
 import {
 	type Mix,
 	masstone,
@@ -44,19 +33,13 @@ import {
 	skinString,
 } from "./mix";
 import { colorAround } from "./sample";
-import { labOfRgb } from "./spectral";
 
 /** A color held from outside the photo (a legend swatch), with its name for the card. */
 export type Fixed = { rgb: Rgb; label: string };
 
-/** How much of the photo is averaged, as a radius in screen px at the moment of the pick. A patch
- * is what a painter matches; a single pixel of a grainy photo is not. */
-export const AREAS = [
-	{ name: "Point", px: 0 },
-	{ name: "Small", px: 6 },
-	{ name: "Medium", px: 14 },
-	{ name: "Large", px: 30 },
-] as const;
+/** How much of the photo is averaged: one fixed patch, as a radius in screen px at the moment of
+ * the pick. A patch is what a painter matches; a single pixel of a grainy photo is not. */
+const PATCH_PX = 6;
 
 /** The card's width, in px, and a first guess of its height; the real height is measured. */
 const CARD_W = 304;
@@ -94,7 +77,7 @@ function heldWords(
 	return [
 		`${title}, color ${hex(color)}: ${recipeWords(mix)}. ${verdict(mix.error)}.`,
 		skin &&
-			`Skin string, one lightness, no black: warm ${recipeWords(skin.warm)}; same ${recipeWords(skin.same)}; cool ${recipeWords(skin.cool)}.`,
+			`Skin string, one lightness, no black: warm ${recipeWords(skin.warm)}; cool ${recipeWords(skin.cool)}.`,
 		DRY,
 	]
 		.filter(Boolean)
@@ -108,28 +91,14 @@ export default function Picker(p: {
 	startAt?: RefObject<{ x: number; y: number; tap: boolean } | null>;
 	photo: ImageData;
 	layers: Layers;
-	paper: boolean;
 	hold: boolean;
 	/** The view of the photo: where it sits in the box and how big. */
 	view: { zoom: number; x: number; y: number };
-	/** The base is Pencil: the card names a pencil grade and not a paint mix. */
-	pencil: boolean;
-	/** The levels of the Pencil legend, once drawn; no card while a new set of pencils draws. */
-	levels: Level[] | null;
-	/** The level By pencil is drawn up to (an index into `levels`), or none. */
-	mark: number | null;
 	/** A color held from a legend swatch; it takes the card until a click or Esc. */
 	fixed: Fixed | null;
 	onFixed: (f: Fixed | null) => void;
-	/** Index in `AREAS`. */
-	area: number;
-	onArea: (i: number) => void;
 }) {
-	const { box, photo, layers, paper, hold, view, fixed, onFixed } = p;
-	const { pencil, levels, mark } = p;
-	// the least area: Point, or Small for Pencil
-	const areaFloor = pencil ? AREA_START : 0;
-	const area = Math.max(p.area, areaFloor);
+	const { box, photo, layers, hold, view, fixed, onFixed } = p;
 	const helpId = useId();
 	const card = useRef<HTMLDivElement>(null);
 	// the mouse or the keyboard probe, in px from the top left of the box
@@ -139,7 +108,7 @@ export default function Picker(p: {
 	const [copied, setCopied] = useState<"yes" | "no" | null>(null);
 	const [cardH, setCardH] = useState(CARD_H);
 
-	const radius = () => (AREAS[area]?.px ?? 0) / view.zoom;
+	const radius = () => PATCH_PX / view.zoom;
 	const toPhoto = (s: Spot): Spot => ({
 		x: (s.x - view.x) / view.zoom,
 		y: (s.y - view.y) / view.zoom,
@@ -257,37 +226,26 @@ export default function Picker(p: {
 	let color: Rgb | null = null;
 	let at: Spot | null = null;
 	let ring = 0;
-	const kind = pencil ? "Pencil grade" : "Paint mix";
-	let title = kind;
+	let title = "Paint mix";
 	if (fixed) {
 		color = fixed.rgb;
-		title = `${kind} · ${fixed.label}`;
+		title = `Paint mix · ${fixed.label}`;
 	} else if (pin) {
-		color = colorAround(photo, layers, paper, hold, pin.x, pin.y, pin.r);
+		color = colorAround(photo, layers, hold, pin.x, pin.y, pin.r);
 		at = { x: view.x + pin.x * view.zoom, y: view.y + pin.y * view.zoom };
 		ring = pin.r * view.zoom;
 	} else if (mouse) {
 		const s = toPhoto(mouse);
-		color = colorAround(photo, layers, paper, hold, s.x, s.y, radius());
+		color = colorAround(photo, layers, hold, s.x, s.y, radius());
 		at = mouse;
-		ring = AREAS[area]?.px ?? 0;
+		ring = PATCH_PX;
 	}
-	// a Pencil card needs no paint search: it names the nearest level of the legend
-	const mix = color && !pencil ? mixFor(color) : null;
-	const level =
-		color && pencil && levels ? nearestLevel(color, levels, mark) : null;
-	// By pencil: the spot is at the pencil of the step (or darker, drawn in it)
-	const isStep = level !== null && mark !== null && level === levels?.[mark];
+	const mix = color ? mixFor(color) : null;
 	const pinned = pin !== null || fixed !== null;
 	// a held skin color also has its skin string (the memory in `mix.ts` keeps it between renders)
 	const skin = pinned && color && mix?.skin ? skinString(color) : null;
-	const summary = !pinned
-		? ""
-		: level
-			? gradeWords(level.grade)
-			: color && mix
-				? heldWords(title, color, mix, skin)
-				: "";
+	const summary =
+		pinned && color && mix ? heldWords(title, color, mix, skin) : "";
 
 	// the real height of the card (it grows with a held card, a skin string and a wrapped recipe)
 	useLayoutEffect(() => {
@@ -324,8 +282,7 @@ export default function Picker(p: {
 	return (
 		<div className="pointer-events-none absolute inset-0 z-(--z-stage) overflow-hidden">
 			<p id={helpId} className="sr-only">
-				Color picker is on. Point at the photo to see{" "}
-				{pencil ? "the pencil grade of a spot" : "the paint mix of a color"}.
+				Color picker is on. Point at the photo to see the paint mix of a color.
 				Click, or press Enter, to hold it. Arrow keys move the probe, with Shift
 				in bigger steps. Escape lets it go.
 			</p>
@@ -353,13 +310,11 @@ export default function Picker(p: {
 					}}
 				/>
 			)}
-			{color && (mix || level) && style && (
+			{color && mix && style && (
 				<Card
 					ref={card}
 					color={color}
 					mix={mix}
-					level={level}
-					step={isStep}
 					skin={skin}
 					pinned={pinned}
 					title={title}
@@ -367,13 +322,6 @@ export default function Picker(p: {
 					copied={copied}
 					onCopy={copy}
 					onRelease={release}
-					area={fixed ? null : area}
-					areaFloor={areaFloor}
-					onArea={(i) => {
-						p.onArea(i);
-						// the held ring takes the new size at the zoom of now
-						if (pin) setPin({ ...pin, r: (AREAS[i]?.px ?? 0) / view.zoom });
-					}}
 				/>
 			)}
 		</div>
@@ -386,12 +334,7 @@ const DOTS = PAINTS.map((_, i) => masstone(i));
 function Card(p: {
 	ref: RefObject<HTMLDivElement | null>;
 	color: Rgb;
-	/** The paint mix; null on a Pencil card. */
-	mix: Mix | null;
-	/** The pencil level of the spot; null on a paint mix card. */
-	level: Level | null;
-	/** The level is the pencil of the step in By pencil (the spot is at it or darker). */
-	step: boolean;
+	mix: Mix;
 	/** The three skin mixes of a held skin color; null for any other card. */
 	skin: SkinString | null;
 	pinned: boolean;
@@ -400,24 +343,16 @@ function Card(p: {
 	copied: "yes" | "no" | null;
 	onCopy: () => void;
 	onRelease: () => void;
-	/** Index in `AREAS`; null when the color did not come from the photo. */
-	area: number | null;
-	/** The first `AREAS` entry the card offers (Pencil starts at Small). */
-	areaFloor: number;
-	onArea: (i: number) => void;
 }) {
-	const { mix, level } = p;
+	const { mix } = p;
 	const used = PAINTS.map((paint, i) => ({
 		paint,
 		dot: DOTS[i] as Rgb,
-		share: mix?.weights[i] ?? 0,
-		parts: mix?.parts[i] ?? 0,
+		parts: mix.parts[i] ?? 0,
 	}));
-	// what the card says it measured: the paint mix, or the Pencil tone, and how far off it is
-	const made = mix ? mix.result : (level?.tone ?? p.color);
-	const off = mix
-		? mix.error
-		: Math.abs(labOfRgb(made)[0] - labOfRgb(p.color)[0]);
+	// what the card says it measured: the paint mix, and how far off it is
+	const made = mix.result;
+	const off = mix.error;
 	return (
 		// biome-ignore lint/a11y/useSemanticElements: a floating card, not a form group
 		<div
@@ -448,7 +383,7 @@ function Card(p: {
 						)}
 						<IconButton
 							icon="copy"
-							label={level ? "Copy the grade" : "Copy the recipe"}
+							label="Copy the recipe"
 							size="row"
 							testid="picker-copy"
 							placement="bottom"
@@ -483,81 +418,51 @@ function Card(p: {
 								color: ink(made),
 							}}
 						>
-							{level ? "Pencil" : "Mix"}
+							Mix
 						</div>
 					</div>
-					<span className="font-mono text-[0.65rem] leading-tight text-muted">
-						{hex(p.color)}
+					<span
+						data-testid="picker-value"
+						className="text-[0.65rem] leading-tight text-muted"
+					>
+						{`V${munsellValue(p.color)}`}
 					</span>
-					{mix && (
-						<span
-							data-testid="picker-verdict"
-							className="text-[0.65rem] leading-tight text-muted"
-						>
-							{verdict(mix.error)}
-						</span>
-					)}
+					<span
+						data-testid="picker-verdict"
+						className="text-[0.65rem] leading-tight text-muted"
+					>
+						{verdict(mix.error)}
+					</span>
 				</div>
-				{level ? (
-					<GradeText level={level} step={p.step} />
-				) : (
-					mix && (
-						<div className="flex min-w-0 flex-1 flex-col gap-1.5">
-							<ul className="flex flex-col gap-1" aria-label="Paint mix">
-								{used.map(({ paint, dot, share, parts }) => (
-									<li
-										key={paint.id}
-										data-testid={`picker-${paint.id}`}
-										data-share={share.toFixed(3)}
-										data-parts={parts}
-										className={`flex items-center gap-1.5 ${share === 0 ? "text-muted" : ""}`}
-									>
-										<Dot
-											color={dot}
-											className={`size-3 rounded-full ${share === 0 ? "opacity-50" : ""}`}
-										/>
-										<span className="w-[4.6rem] shrink-0">{paint.name}</span>
-										<span
-											aria-hidden="true"
-											className="h-1.5 flex-1 overflow-hidden rounded-full bg-default"
-										>
-											<span
-												className="block h-full rounded-full"
-												style={{
-													width: `${Math.round(share * 100)}%`,
-													backgroundColor: css(dot),
-													boxShadow: "inset 0 0 0 1px rgb(0 0 0 / 0.25)",
-												}}
-											/>
-										</span>
-										<span className="w-8 shrink-0 text-end tabular-nums">
-											{Math.round(share * 100)}%
-										</span>
-									</li>
-								))}
-							</ul>
-							<p data-testid="picker-parts" className="font-medium">
-								Parts: {recipeWords(mix)}
-							</p>
-						</div>
-					)
-				)}
+				<div className="flex min-w-0 flex-1 flex-col gap-1.5">
+					<ul className="flex flex-col gap-1" aria-label="Paint mix">
+						{used.map(({ paint, dot, parts }) => (
+							<li
+								key={paint.id}
+								data-testid={`picker-${paint.id}`}
+								data-parts={parts}
+								className={`flex items-center gap-1.5 ${parts === 0 ? "text-muted" : ""}`}
+							>
+								<Dot
+									color={dot}
+									className={`size-3 rounded-full ${parts === 0 ? "opacity-50" : ""}`}
+								/>
+								<span className="min-w-0 flex-1">{paint.name}</span>
+								<span className="w-6 shrink-0 text-end tabular-nums">
+									{parts}
+								</span>
+							</li>
+						))}
+					</ul>
+					<p data-testid="picker-parts" className="font-medium">
+						Parts: {recipeWords(mix)}
+					</p>
+				</div>
 			</div>
-			{p.pinned ? (
-				p.area !== null && (
-					<Segment
-						bare
-						label="Sample area"
-						testid="picker-area"
-						options={AREAS.slice(p.areaFloor).map((a) => a.name)}
-						value={p.area - p.areaFloor}
-						onChange={(i) => p.onArea(i + p.areaFloor)}
-					/>
-				)
-			) : (
+			{!p.pinned && (
 				<p className="text-muted">Click to hold this color. Esc lets it go.</p>
 			)}
-			{p.pinned && mix && (
+			{p.pinned && (
 				<div className="flex flex-col gap-1.5 border-t border-separator pt-2">
 					{p.skin && <SkinRows string={p.skin} />}
 					<p
@@ -567,34 +472,6 @@ function Card(p: {
 						{DRY}
 					</p>
 				</div>
-			)}
-		</div>
-	);
-}
-
-/** The right side of a Pencil card: the grade big, what it is for and how hard to press. */
-function GradeText(p: { level: Level; step: boolean }) {
-	const { grade } = p.level;
-	return (
-		<div className="flex min-w-0 flex-1 flex-col gap-1">
-			<p
-				data-testid="picker-grade"
-				data-grade={grade.id}
-				data-step={p.step ? "true" : undefined}
-				className="text-3xl leading-none font-semibold"
-			>
-				{grade.id}
-			</p>
-			<p data-testid="picker-hint" className="leading-tight">
-				{grade.hint}
-			</p>
-			<p data-testid="picker-pressure" className="font-medium">
-				{pressureWords(grade)}
-			</p>
-			{p.step && (
-				<p data-testid="picker-step" className="text-muted leading-tight">
-					The pencil of this step
-				</p>
 			)}
 		</div>
 	);
@@ -611,17 +488,16 @@ function Dot(p: { color: Rgb; className: string }) {
 	);
 }
 
-/** Three mixes of one skin tone, warm, same and cool, of one lightness and with no black. */
+/** Two mixes of one skin tone, a warm and a cool, of the same lightness and with no black. */
 function SkinRows(p: { string: SkinString }) {
 	const rows = [
 		["Warm", p.string.warm],
-		["Same", p.string.same],
 		["Cool", p.string.cool],
 	] as const;
 	return (
 		<ul
 			data-testid="picker-skin"
-			aria-label="Skin string: a warm, a same and a cool mix of one lightness"
+			aria-label="Skin string: a warm and a cool mix of one lightness"
 			className="flex flex-col gap-1"
 		>
 			{rows.map(([name, m]) => (

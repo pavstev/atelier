@@ -40,11 +40,6 @@ run = "pnpm --dir app/web install --frozen-lockfile"
 description = "Build crates/atelier-wasm and its JS glue into app/web/wasm"
 run = "bash app/web/scripts/build-wasm.sh"
 
-[tasks."web:brand"]
-description = "Make the favicons and share images from app/web/brand/logo.svg"
-depends = ["web:install"]
-run = "node app/web/scripts/brand.mjs"
-
 [tasks."web:dev"]
 description = "Run the web app in the browser (builds the wasm first)"
 depends = ["web:wasm", "web:install"]
@@ -59,11 +54,6 @@ run = "pnpm --dir app/web build"
 description = "Headless Chromium tests of the web app (starts Vite itself, or uses the one on :5173). PHOTOS_DIR must hold mona-lisa-2400.jpg (docs/development/testing.md)"
 depends = ["web:wasm", "web:install"]
 run = "pnpm --dir app/web exec playwright test"
-
-[tasks."web:golden:bless"]
-description = "Rewrite the golden pictures of e2e/golden (only for a meant change; say why in the commit)"
-depends = ["web:wasm", "web:install"]
-run = "GOLDEN_BLESS=1 pnpm --dir app/web exec playwright test golden.spec.ts"
 
 # Deploy: Cloudflare Worker `atelier` at atelier.stevanpavlovic.com. A push to main deploys it;
 # `mise run deploy` is the manual deploy. The account is pinned in wrangler.jsonc, and

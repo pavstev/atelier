@@ -1,5 +1,5 @@
 // The photo on screen: the list comes from `useDocsList`, the messages from `useMessages`, adding
-// from `addPhotos`, what a row lacks from `missing`, reading a photo back from `loadStored`, the
+// from `addPhotos`, what the shown row lacks from `missing`, reading a photo back from `loadStored`, the
 // reload from `restoreSession`. Here are the active photo and its decoded pixels; showing and
 // deleting. `App.tsx` only wires the result to the screen; the layers are drawn in `useLayers.ts`.
 import {
@@ -16,16 +16,8 @@ import { addPhotos } from "./addPhotos";
 import { loadStored } from "./loadStored";
 import { isComplete, missingFromPixels } from "./missing";
 import { restoreSession } from "./restoreSession";
-import {
-	decoded,
-	deleteFile,
-	photoIdsIn,
-	readActive,
-	subtree,
-	writeActive,
-} from "./store";
+import { decoded, deleteFile, readActive, writeActive } from "./store";
 import { useDocsList } from "./useDocsList";
-import { useFolders } from "./useFolders";
 import { useMessages } from "./useMessages";
 
 const SAVE_FAILED =
@@ -37,7 +29,6 @@ export function usePhotos() {
 	const { docs, docsRef, apply, patch } = useDocsList(() =>
 		fail("save", SAVE_FAILED),
 	);
-	const tree = useFolders(() => fail("save", SAVE_FAILED));
 	const [activeId, setActiveIdState] = useState<string | null>(start);
 	const [photo, setPhoto] = useState<ImageData | null>(null);
 	/** Counts up with each add or switch, so slow work for an older choice can tell it is stale. */
@@ -54,7 +45,7 @@ export function usePhotos() {
 
 	useEffect(() => writeActive(activeId), [activeId]);
 
-	// What the photo on screen still lacks (hash, pixel size, tile, bigger preview), made once.
+	// What the photo on screen still lacks (the tiny preview), made once.
 	useEffect(() => {
 		if (!photo || !activeId) return;
 		const id = activeId;
@@ -82,20 +73,10 @@ export function usePhotos() {
 	);
 
 	/** Adds photos: the first that opens is shown, the others join the list. */
-	const { foldersRef } = tree;
 	const open = useCallback(
-		(files: File[], folder = "") =>
-			addPhotos(files, {
-				latest,
-				docs: docsRef,
-				apply,
-				show,
-				fail,
-				clear,
-				// a folder that is gone gets no photos: they go to the top
-				folder: foldersRef.current.some((f) => f.id === folder) ? folder : "",
-			}),
-		[docsRef, foldersRef, apply, show, fail, clear],
+		(files: File[]) =>
+			addPhotos(files, { latest, docs: docsRef, apply, show, fail, clear }),
+		[docsRef, apply, show, fail, clear],
 	);
 
 	/** Shows a photo: from memory when it is cached, else decoded again from its saved file. */
@@ -165,34 +146,6 @@ export function usePhotos() {
 	);
 	const remove = useCallback((id: string) => removeMany([id]), [removeMany]);
 
-	/** Moves photos into a folder ("" is the top). A folder that is gone counts as the top. */
-	const moveTo = useCallback(
-		(ids: string[], folder: string) => {
-			const to = foldersRef.current.some((f) => f.id === folder) ? folder : "";
-			apply({ type: "move", ids: new Set(ids), folder: to });
-		},
-		[apply, foldersRef],
-	);
-
-	const applyFolders = tree.apply;
-	/** Deletes a folder, every folder inside it and every photo in them. */
-	const removeFolder = useCallback(
-		(id: string) => {
-			const ids = subtree(foldersRef.current, id);
-			removeMany(photoIdsIn(docsRef.current, foldersRef.current, id));
-			applyFolders({ type: "drop", ids });
-		},
-		[removeMany, applyFolders, foldersRef, docsRef],
-	);
-	const renameFolder = useCallback(
-		(id: string, name: string) => applyFolders({ type: "rename", id, name }),
-		[applyFolders],
-	);
-	const moveFolder = useCallback(
-		(id: string, parent: string) => applyFolders({ type: "move", id, parent }),
-		[applyFolders],
-	);
-
 	// After a reload: drop the photos whose file is gone, then show the one that was on screen.
 	const restore = useEffectEvent(() =>
 		restoreSession({
@@ -200,7 +153,6 @@ export function usePhotos() {
 			docs: docsRef,
 			latest,
 			apply,
-			patch,
 			activate,
 			setActive,
 		}),
@@ -228,20 +180,10 @@ export function usePhotos() {
 		errors,
 		dismissErrors: clear,
 		layerFailed,
-		patch,
 		bump,
 		open,
 		activate,
 		rename,
 		remove,
-		moveTo,
-		removeFolder,
-		renameFolder,
-		moveFolder,
-		folders: tree.folders,
-		openFolders: tree.open,
-		setFolderOpen: tree.setOpen,
-		openFolderIds: tree.openAll,
-		addFolder: tree.addFolder,
 	};
 }

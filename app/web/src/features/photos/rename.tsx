@@ -1,9 +1,9 @@
-// What a photo row and a folder row share: the classes of their small action buttons, and the rename
-// box (a typed name that Enter or a click away saves and Escape drops).
+// What the photo row needs for its small actions: their classes, and the rename box (a typed name
+// that Enter or a click away saves and Escape drops).
 import { Input } from "@heroui/react";
 import { useState } from "react";
 
-/** A small action of a row (the pen, move, the bin): fills on hover. */
+/** A small action of a row (the pen, the bin): fills on hover. */
 export const ROW_ACTION =
 	"rounded-(--radius-chip) transition-colors hover:bg-foreground/15";
 /** The bin: the same, and it turns red. */

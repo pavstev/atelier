@@ -382,17 +382,17 @@ export function mixFor(rgb: Rgb): Mix {
 	});
 }
 
-export type SkinString = { warm: Mix; same: Mix; cool: Mix };
+export type SkinString = { warm: Mix; cool: Mix };
 
-/** Three mixes of one skin tone with the same lightness: a warmer, the same, and a cooler one.
- * A painter keeps one string of them on the palette and places them where the light turns. None
- * holds black. The shifted colors are searched as they are, so a tone near the edge of the screen
- * keeps its full shift and its lightness. */
+/** Two mixes of one skin tone with the same lightness: a warmer and a cooler one. A painter keeps
+ * them on the palette and places them where the light turns. Neither holds black. The shifted
+ * colors are searched as they are, so a tone near the edge of the screen keeps its full shift and
+ * its lightness. */
 export function skinString(rgb: Rgb): SkinString {
 	return remember(strings, rgb, () => {
 		const [l, a, b] = labOfRgb(rgb);
 		const row = (da: number, db: number) =>
 			search([l, a + da, b + db], [BLACK], true);
-		return { warm: row(3, 4), same: row(0, 0), cool: row(-3, -5) };
+		return { warm: row(3, 4), cool: row(-3, -5) };
 	});
 }

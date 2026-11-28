@@ -14,10 +14,8 @@ export type DocsAction =
 			after: string | null;
 	  }
 	| { type: "remove"; id: string }
-	/** These photos go (a folder deleted with its photos). */
+	/** These photos go. */
 	| { type: "drop"; ids: ReadonlySet<string> }
-	/** These photos move into a folder ("" is the top). */
-	| { type: "move"; ids: ReadonlySet<string>; folder: string }
 	/** Only these ids stay (the others have no stored file). */
 	| { type: "keep"; ids: ReadonlySet<string> }
 	| { type: "set"; list: Doc[] };
@@ -37,8 +35,6 @@ export function docsReducer(ds: Doc[], a: DocsAction): Doc[] {
 									...d,
 									at: a.doc.at,
 									thumb: "",
-									tile: false,
-									preview: false,
 									width: a.doc.width,
 									height: a.doc.height,
 									hash: a.doc.hash || d.hash,
@@ -63,14 +59,6 @@ export function docsReducer(ds: Doc[], a: DocsAction): Doc[] {
 		case "drop": {
 			const next = ds.filter((d) => !a.ids.has(d.id));
 			return next.length === ds.length ? ds : next;
-		}
-		case "move": {
-			if (!ds.some((d) => a.ids.has(d.id) && d.folder !== a.folder)) return ds;
-			return ds.map((d) =>
-				a.ids.has(d.id) && d.folder !== a.folder
-					? { ...d, folder: a.folder }
-					: d,
-			);
 		}
 		case "keep": {
 			const next = ds.filter((d) => a.ids.has(d.id));

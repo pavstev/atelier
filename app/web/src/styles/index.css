@@ -1,13 +1,33 @@
 /* The style entry of the page: the layer order, Tailwind and Hero UI, the Atelier theme, then the
- * few rules of our own (a scrollbar, the button track, sliders, tool card rows, the floating card). */
+ * few rules of our own (a scrollbar, the button track, sliders, tool card rows, the floating card).
+ * Hero UI is imported piece by piece, as `@heroui/styles/dist/index.css` does, but only the
+ * components the app draws (a new Hero component needs its line here). */
 @layer theme, base, components, utilities;
 @import "tailwindcss";
-@import "@heroui/styles";
+@import "@heroui/styles/base" layer(base);
+@import "@heroui/styles/base/scrollbar.css" layer(base);
+@import "@heroui/styles/components/close-button.css" layer(components);
+@import "@heroui/styles/components/label.css" layer(components);
+@import "@heroui/styles/components/button.css" layer(components);
+@import "@heroui/styles/components/toggle-button.css" layer(components);
+@import "@heroui/styles/components/toggle-button-group.css" layer(components);
+@import "@heroui/styles/components/dropdown.css" layer(components);
+@import "@heroui/styles/components/menu-item.css" layer(components);
+@import "@heroui/styles/components/menu.css" layer(components);
+@import "@heroui/styles/components/slider.css" layer(components);
+@import "@heroui/styles/components/switch.css" layer(components);
+@import "@heroui/styles/components/input.css" layer(components);
+@import "@heroui/styles/components/search-field.css" layer(components);
+@import "@heroui/styles/components/scroll-shadow.css" layer(components);
+@import "@heroui/styles/components/popover.css" layer(components);
+@import "@heroui/styles/components/tooltip.css" layer(components);
+@import "@heroui/styles/themes/default" layer(theme);
+@import "@heroui/styles/utilities";
+@import "@heroui/styles/variants";
 @import "./atelier-theme.css" layer(theme);
 
-/* Where the free part of the stage starts: the right edge of the open side panel (0 when it is hidden
- * or a drawer). `StageArea` sets it; the bar and the legend strip center on what is right of it, and
- * the bar grip reads it as a length in px. */
+/* Where the free part of the stage starts: the right edge of the open side panel (0 when it is hidden). `StageArea` sets it; the bar centers on what is right of it
+ * and reads it as a length in px. */
 @property --free-left {
 	syntax: "<length>";
 	inherits: true;
@@ -97,7 +117,7 @@ body {
 
 	/* A tool card row: the label in a fixed column on the left, the control on the right, one line
 	 * each. A slider puts its value at the end of the same line (Hero draws the slider as a grid, so
-	 * only its areas change). A choice list and a switch sit in the same columns. */
+	 * only its areas change). A switch sits in the same columns. */
 	.atelier-tools {
 		--row-label: 4.75rem;
 	}
@@ -123,14 +143,6 @@ body {
 		font-size: 0.75rem;
 		text-align: end;
 	}
-	.select.atelier-row .select__trigger {
-		min-height: var(--icon-btn-bar);
-		padding-block: 0.25rem;
-		font-size: 0.8rem;
-	}
-	.select.atelier-row .select__value {
-		font-size: 0.8rem;
-	}
 
 	/* The one keyboard focus ring of the page, for plain buttons and links that Hero does not draw. */
 	.atelier-focus:focus-visible {
@@ -138,15 +150,13 @@ body {
 		outline-offset: 1px;
 	}
 
-	/* Glass: the surface of everything that floats over the stage (the side panel, the bar, the legend
-	 * card, every pop-up, menu and tip, the bottom sheet). Tokens are in atelier-theme.css. */
+	/* Glass: the surface of everything that floats over the stage (the side panel, the bar, the legend,
+	 * every pop-up, menu and tip). Tokens are in atelier-theme.css. */
 	.glass,
 	.floating-card,
 	.popover,
 	.tooltip,
-	.sheet__dialog,
-	.dropdown__popover,
-	.select__popover {
+	.dropdown__popover {
 		background: var(--glass);
 		border: 1px solid var(--glass-edge);
 		box-shadow: var(--glass-shadow);
@@ -165,18 +175,12 @@ body {
 	}
 }
 
-/* Installed on a phone, the page runs edge to edge: keep the panel, the logo and the bar clear of the
- * notch and the home bar. Unlayered, so these win over the utility classes they sit beside. */
+/* Installed on an iPad, the page runs edge to edge: keep the panel and the bar clear of the
+ * rounded corners and the home bar. Unlayered, so these win over the utility classes they sit beside. */
 aside.glass {
 	padding-top: max(var(--panel-pad), env(safe-area-inset-top));
 	padding-bottom: max(var(--panel-pad), env(safe-area-inset-bottom));
 	padding-left: max(var(--panel-pad), env(safe-area-inset-left));
-}
-@media (max-width: 767px) {
-	[data-testid="logo"] {
-		top: max(calc(0.75rem + 1px), env(safe-area-inset-top));
-		left: max(calc(0.75rem + 1px), env(safe-area-inset-left));
-	}
 }
 [data-testid="stage-bar-frame"] {
 	bottom: max(0.75rem, calc(env(safe-area-inset-bottom) + 0.5rem));
@@ -185,7 +189,7 @@ aside.glass {
 /* Installed in Chrome or Edge with Window Controls Overlay: there is no native title bar. The page
  * draws its own: a strip along the top edge in the color of the page (the same as the manifest theme_color, so the
  * window buttons sit on it without a seam). The logo sits in it, the Install button at its right end and, on a wide window,
- * the photo list buttons (add, search, sort, layout), which `Files` moves into the slot
+ * the photo list buttons (add and search), which `Files` moves into the slot
  * `[data-testid="titlebar-tools"]`. The side panel starts under the strip. Safari, a normal tab and
  * the other display modes never match this query, so nothing here changes them. The env() values
  * describe the free part of the title bar: x is where it starts (the buttons are left of it on a
@@ -229,43 +233,32 @@ aside.glass {
 	[role="radio"],
 	[role="switch"],
 	[role="menuitem"],
-	[role="option"],
-	[data-testid="bar-handle"] {
+	[role="option"] {
 		-webkit-app-region: no-drag;
 		app-region: no-drag;
 	}
-	/* The logo starts right of the window buttons. On a narrow window (a drawer) it sits in the middle
-	 * of the title bar height when the side panel is hidden, and level with the panel's top row when
-	 * it is open. On a wide window it always sits in the middle of the strip. */
+	/* The logo starts right of the window buttons and sits in the middle of the strip. */
 	[data-testid="logo"] {
 		left: max(0.75rem, calc(env(titlebar-area-x, 0px) + 0.5rem));
 	}
-	@media (max-width: 767px) {
-		:root:has([data-testid="files"][data-collapsed="true"])
-			[data-testid="logo"] {
-			top: max(0px, calc((var(--title-h) - var(--logo-h)) / 2));
-		}
+	:root {
+		--panel-top: calc(var(--title-h) + var(--panel-gap));
 	}
-	@media (min-width: 768px) {
-		:root {
-			--panel-top: calc(var(--title-h) + var(--panel-gap));
-		}
-		:root [data-testid="logo"] {
-			top: max(0px, calc((var(--title-h) - var(--logo-h)) / 2));
-			left: max(0.75rem, calc(env(titlebar-area-x, 0px) + 0.5rem));
-		}
-		/* The photo list buttons: right of the logo, ending at the right edge of the panel below. */
-		.titlebar-tools {
-			position: fixed;
-			top: 0;
-			height: var(--title-h);
-			left: calc(max(0.75rem, env(titlebar-area-x, 0px) + 0.5rem) + 5.5rem);
-			right: calc(100vw - var(--panel-gap) - min(var(--left-w), 50vw));
-			z-index: 4;
-			display: flex;
-			align-items: center;
-			padding-right: calc(var(--panel-pad) + 1px);
-		}
+	:root [data-testid="logo"] {
+		top: max(0px, calc((var(--title-h) - var(--logo-h)) / 2));
+		left: max(0.75rem, calc(env(titlebar-area-x, 0px) + 0.5rem));
+	}
+	/* The photo list buttons: right of the logo, ending at the right edge of the panel below. */
+	.titlebar-tools {
+		position: fixed;
+		top: 0;
+		height: var(--title-h);
+		left: calc(max(0.75rem, env(titlebar-area-x, 0px) + 0.5rem) + 5.5rem);
+		right: calc(100vw - var(--panel-gap) - min(var(--left-w), 50vw));
+		z-index: 4;
+		display: flex;
+		align-items: center;
+		padding-right: calc(var(--panel-pad) + 1px);
 	}
 	/* The top-right corner (the Install button) ends at the window buttons on Windows, where they sit
 	 * on the right, and is centred in the title bar height. */

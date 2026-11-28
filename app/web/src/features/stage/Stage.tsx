@@ -1,9 +1,11 @@
-// The stage: the bare photo (or white Paper) with one see-through canvas for the base, Edges and Grid, in a
-// zoomable and movable frame. With no photo it is a drop zone.
+// The stage: the bare photo with one see-through canvas for the base and Grid, in a
+// zoomable and movable frame, and the Grid labels over it (`GridLabels.tsx`). With no photo it is a
+// drop zone.
 import { Button } from "@heroui/react";
 import { useEffect, useRef, useState } from "react";
-import { type Layers, PAPER, STAGE_IDS } from "@/features/tools/settings";
+import { type Layers, STAGE_IDS } from "@/features/tools/settings";
 import { useFileDrop } from "@/ui/useFileDrop";
+import GridLabels from "./GridLabels";
 import { downscale, smoothTarget } from "./smooth";
 import type { useViewport } from "./useViewport";
 
@@ -11,11 +13,11 @@ type Props = {
 	photo: ImageData | null;
 	/** The picture and opacity (percent) of each layer that is on and drawn. */
 	layers: Layers;
-	/** The Paper base: white in place of the photo, until the photo button is held. */
-	paper: boolean;
 	/** The photo button is held: every layer is hidden. */
 	hold: boolean;
 	viewport: ReturnType<typeof useViewport>;
+	/** The squares across the width in thousandths when the Grid is on (its labels show), else null. */
+	gridMilli: number | null;
 	onOpen: () => void;
 	onFiles: (files: File[]) => void;
 };
@@ -43,7 +45,7 @@ function useSettled(want: { width: number; height: number } | null) {
 
 /**
  * One canvas of the stage at the picture's own size. With `smooth` set (the photo and the base, not
- * the thin lines of Edges and Grid) a second, smaller canvas holds a smoothly halved copy; it is shown
+ * the thin lines of the Grid) a second, smaller canvas holds a smoothly halved copy; it is shown
  * in place of the full canvas while the picture is shown below half its size (`smooth.ts`). The full
  * canvas stays in the page with all its pixels. `shownWidth` is the CSS width of the whole picture.
  */
@@ -113,9 +115,9 @@ function Paint({
 export default function Stage({
 	photo,
 	layers,
-	paper,
 	hold,
 	viewport,
+	gridMilli,
 	onOpen,
 	onFiles,
 }: Props) {
@@ -143,7 +145,6 @@ export default function Stage({
 					style={{
 						width: photo.width,
 						height: photo.height,
-						background: paper && !hold ? PAPER : undefined,
 						transform: `translate(${v.x}px, ${v.y}px) scale(${v.zoom})`,
 					}}
 				>
@@ -153,10 +154,7 @@ export default function Stage({
 						label="Photo"
 						smooth="smooth-photo"
 						shownWidth={photo.width * v.zoom}
-						style={{
-							zIndex: 0,
-							visibility: paper && !hold ? "hidden" : "visible",
-						}}
+						style={{ zIndex: 0 }}
 					/>
 					{STAGE_IDS.map((id, z) => {
 						const l = layers[id];
@@ -192,6 +190,15 @@ export default function Stage({
 						</Button>
 					</div>
 				</div>
+			)}
+			{photo && gridMilli !== null && !hold && (
+				<GridLabels
+					width={photo.width}
+					height={photo.height}
+					view={v}
+					room={viewport.room}
+					milli={gridMilli}
+				/>
 			)}
 		</div>
 	);

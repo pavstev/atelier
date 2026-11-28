@@ -59,8 +59,9 @@ test("test_a_big_photo_at_fit_is_shown_from_a_smooth_copy_without_specks", async
 	expect(shown.sd).toBeLessThan(12);
 	// the full canvas keeps every pixel, for the picker and the rest
 	const data = await spread(page, "photo-canvas");
+	// the photo is cut to the 30 x 40 paper (3:4) from the start: the full width, 200 rows off top and bottom
 	expect(data.w).toBe(W);
-	expect(data.h).toBe(H);
+	expect(data.h).toBe(Math.round((W * 4) / 3));
 	expect(data.sd).toBeGreaterThan(100);
 
 	// at 100 percent the full canvas shows and the copy hides

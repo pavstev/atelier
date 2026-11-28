@@ -3,7 +3,7 @@
 What the app does and how it is built. Source: `app/web/`. A short overview is in the
 [README](../README.md). How each layer draws is in [how-it-works](how-it-works/README.md).
 
-The app is for desktops and laptops. A window under 768 px gets a phone layout (see "The screen").
+The app is for a desktop, a laptop or an iPad. There is no phone layout.
 Run it with `mise run web:dev` and open `http://localhost:5173/`.
 
 ## Using the app
@@ -18,50 +18,34 @@ Left to right:
 
 1. **See photo.** Tap it to keep the bare photo on until the next tap (the button lights up).
    Hold it longer than 300 ms to peek only while you press. Space does the same.
-2. **Base, Edges, Grid.** Three icon buttons. Each opens its controls in a pop-up card over the
+2. **Base, Grid.** Two icon buttons. Each opens its controls in a pop-up card over the
    bar. Only one pop-up is open at a time. Press the button again, press Esc, or press outside the
-   card to close it. A drag on the photo pans it and keeps the card open. On a phone (under 768 px)
-   the pop-up is a bottom sheet.
-   - **Edges and Grid are split buttons.** The main part switches the layer on or off and looks
+   card to close it. A drag on the photo pans it and keeps the card open.
+   - **Grid is a split button.** The main part switches the layer on or off and looks
      pressed when the layer is on. The small chevron next to it opens the card. The Base button has
-     no switch; it shows the current base (photo, values, shapes, paper or pencil) and looks
-     pressed when the base is not Photo. While the base is Pencil, the Edges button is dimmed and
-     does not open; its tip says "Off in Pencil mode".
-   - A pop-up has the tool name and the controls, one line each: Opacity first (for Base only when
-     the base is Values, Shapes or Pencil), then the main choice at full width, then its settings.
-     The Edges and Grid pop-ups also have an on/off switch in the head.
-   - Swiping down also closes the phone sheet.
-3. **Paper.** A ruler button that opens the Paper card ([The Paper tool](#the-paper-tool)).
-4. **Zoom.** One button that shows the zoom now (for example "62%", with a chevron). Its menu has:
+     no switch; it shows the current base (photo, values or shapes) and looks
+     pressed when the base is not Photo.
+   - A pop-up has the tool name and the controls, one line each: the main choice at full width,
+     then its settings. The Grid pop-up has an on/off switch in the head and Opacity first. The
+     Base has no opacity: Values and Shapes are drawn at full strength.
+3. **Zoom.** One button that shows the zoom now (for example "62%", with a chevron). Its menu has:
    - **Fit**, **100%** and **200%**.
-   - **Real size** is a toggle. When it is off, it locks the zoom to the width the picture has on
-     the paper (see the Paper tool). When it is on, it sets the zoom free. On a built-in MacBook
-     screen the app fills in the screen width itself. On any other screen the Paper card opens so
-     you can type the width of the lit part once (measure it with a ruler). The wheel and a
-     trackpad pinch do not zoom while it is on; a drag still moves the photo.
-   - While the zoom is locked, the button shows a lock icon and Fit, 100% and 200% are off. The old
-     **Unlock** item stays for now as another way to turn it off.
-5. **Color picker.** A pipette toggle. While it is on, the cursor is a crosshair and a card
-   follows the mouse over the photo. It reads the picture you see now, so it works in Photo, Values,
-   Shapes, Paper and Pencil, with Edges and Grid over them (on Pencil the card is different, see below). On the left of the card is the color (the top
-   half is the photo, the bottom half is what the recipe makes). On the right is how much white,
-   yellow, red, lake blue, phthalo blue and black to mix for it, as percent bars and as small whole
-   parts, with "a touch of" for a strong paint in a tiny share. The label says "same to the eye"
+4. **Color picker.** A pipette toggle. While it is on, the cursor is a crosshair and a card
+   follows the mouse over the photo. It reads the picture you see now, so it works in Photo, Values
+   and Shapes, with the Grid over them. On the left of the card is the color (the top
+   half is the photo, the bottom half is what the recipe makes), with its Munsell
+   value (for example V5). On the right is how much white,
+   yellow, red, lake blue, phthalo blue and black to mix for it, as small whole
+   parts (the Parts line), with "a touch of" for a strong paint in a tiny share. The label says "same to the eye"
    (a CIEDE2000 difference under 1), "close match" (under 3) or "nearest mix" (your paints cannot
-   reach the color). A ring on the photo shows the area that is read.
+   reach the color). A ring on the photo shows the patch that is read. The patch is one fixed small
+   area, so the color is the average light of a patch, as a painter judges it, and not one grain of
+   the photo.
    - **Hold a color.** A click or a tap holds the card at that spot (it stays there while you
-     zoom or move the photo). A held card has a **Copy** button (the recipe as text), a **close**
-     button and a **Sample area** choice: Point, Small, Medium or Large. A larger area averages the
-     light of a patch, as a painter judges it, and not one grain of the photo. Esc also lets go.
-     A drag still moves the photo.
-   - **Legend swatches.** Pressing a swatch of the legend strip holds that color in the same card
-     (Values and Shapes have no sample area). An open pop-up closes.
-   - **Pencil.** With the Pencil base the card shows no paint mix. It names the pencil of the spot:
-     the level of the Pencil legend nearest in lightness, as a big grade ("2B"), a short hint and how
-     hard to press. The sample area is never smaller than Small, because the drawing look has grain
-     that only a patch averages out. A held card has Copy ("2B, medium pressure") and close, and the
-     status message says the same. It works in every look. In By pencil a spot at or darker than the
-     step shows the pencil of the step, because that is how the picture draws it.
+     zoom or move the photo). A held card has a **Copy** button (the recipe as text) and a **close**
+     button. Esc also lets go. A drag still moves the photo.
+   - **Legend swatches.** Pressing a swatch of the [legend](#the-legend) holds that color in the same card.
+     An open pop-up closes.
    - **Keyboard and screen reader.** With the picker on, the stage takes the focus: the arrow keys
      move a probe (Shift for big steps), Enter holds the color and Esc lets go. A held recipe is read
      out as a status message, and the stage says how to use it.
@@ -70,8 +54,8 @@ Left to right:
      red and the two blues first. Black turns skin gray and muddy. Black comes in only when the
      match is not "close" without it (a CIEDE2000 difference of 3 or more) and black is clearly
      better. Grays, blues and colors darker than dark skin keep the normal search.
-   - **Skin string.** A held skin color also shows three mixes of about the same lightness: Warm,
-     Same and Cool, for the places where the light turns the skin warmer or cooler. None holds
+   - **Skin string.** A held skin color also shows two mixes of about the same lightness: Warm
+     and Cool, for the places where the light turns the skin warmer or cooler. None holds
      black, ever. A very saturated tone may match less closely without black; the string does not
      add it.
    - **Dry hint.** A held card says that acrylic dries a little darker, so mix it a little
@@ -86,169 +70,96 @@ Left to right:
    - The spectra are typical shapes of each pigment, not measurements of your tubes, so the recipe
      is a good start and not a promise. Test it on your palette. The paints are in `PAINTS` in
      `app/web/src/features/picker/paints.ts`.
-6. **Grip.** Six dots at the right end (not on a phone). Drag it left or right to move the whole
-   bar along the stage. The bar stays inside the stage, an open card closes when the drag starts,
-   and the place is saved, so a reload keeps it. A double click or Home puts the bar back in the
-   middle; the arrow keys move it 2 percent. On a phone the bar stays in the middle.
 
-### The legend strip
+The bar is fixed at the bottom center of the stage.
 
-With Values, Shapes or Pencil as the base, a glass strip of swatches sits at the top center of
-the stage, above the bar. It stays on one row and scrolls sideways when it is too wide. Values and
-Shapes show one swatch per tone or pile with its Munsell value. Pencil shows one swatch per level
-with its grade; the hint and the share of the photo are in the tip. Pressing a swatch of any legend
-holds that color or grade in the color picker card, and the strip needs no pop-up open.
+### The legend
+
+With Values or Shapes as the base, a glass column of swatches sits along the right edge of the
+stage. It is the same in the browser and in the Mac app, and it has no button. It shows
+one swatch per tone or pile with its Munsell value. Pressing a swatch holds that color in the
+color picker card, and the column needs no pop-up open.
 
 ### Add photo on the stage
 
 When the photo list is hidden, a round plus button at the top left of the stage adds photos.
 
-A double click or a double tap on the photo toggles Fit and 100% (not while the zoom is locked).
+A double click or a double tap on the photo toggles Fit and 100%.
 
-### The Paper tool
+### The paper (in the Grid card)
 
-The Paper button (a ruler) opens a pop-up titled Paper where you pick the paper or canvas you paint on, so the
-Grid and the real size match it. The choice is kept for each photo (a reload keeps it). The photo
-itself is never cut in storage.
+The Grid card holds the paper block, where you pick the paper or canvas you paint on, so the
+Grid matches it. The choice is kept for each photo (a reload keeps it). The photo
+itself is never cut in storage. An old or unknown saved value falls back to the start: 30 x 40 cm,
+cut on.
 
-- **Paper or canvas.** A row of chips: A5, A4, A3, A2, the canvases 30 x 40 (first), 18 x 24,
-  24 x 30, 40 x 50, 50 x 70 cm, and Custom. A small picture at the top shows the paper shape
-  and the photo faint behind it.
-- **Orientation.** Like photo (the start), Portrait or Landscape. Not used by Custom.
-- **Width and Height.** Always show the paper in cm. Typing in one turns the choice into Custom.
-  A side is kept between 1 and 300 cm.
-- **Whole photo** (the start) shows the photo as it is. **Fit to paper** cuts the photo to the paper
-  shape, in the middle. The Stage, Edges and Grid then work on the cut photo, so the Grid lines up
+- **Paper or canvas.** A row of chips: A4, A3 and the canvases 30 x 40 (first), 18 x 24,
+  24 x 30, 40 x 50, 50 x 70 cm. The paper follows the photo: a wide photo gets a landscape paper
+  and a tall photo a portrait one.
+- **Width and Height.** Always show the paper in cm. Typing in one makes a custom size (there is
+  no Custom chip). A side is kept between 1 and 300 cm.
+- **Cut photo to paper** is a switch, on at the start. On, the photo is cut to the paper shape, in
+  the middle. The Stage and Grid then work on the cut photo, so the Grid lines up
   with the paper. The cut is made in the page before the pixels reach the layers worker; the Rust
-  core knows nothing about paper. The Paper button looks pressed while Fit to paper is on.
-- **The fact line.** For example "30 x 40 cm. Grid cell: 5 cm". With a Grid in cells it is the width
-  of the picture on the paper over the Grid cells. With a Grid in cm it is the step you picked. With Whole
-  photo it says "about", because the photo and the paper may differ in shape. It names a cell only
-  while a Grid with squares is on (not Thirds).
-- **Real size** is a switch. On, it locks the zoom (the same lock as Real size in the zoom menu) to the
-  width the picture has on the paper, and it follows the paper when you change it. Under it are the
-  **Screen width, cm** box (type the width of the lit part of the screen once; a built-in MacBook
-  screen is found by itself and named) and a short hint while the width is not known. Off, the zoom
-  is free.
+  core knows nothing about paper. Off, you see the whole photo.
+- **The fact line.** For example "30 x 40 cm. Grid cell: 5 cm". It is the step you picked in the
+  Grid card. It names a cell only while the Grid is on.
 
-The Grid can count in whole cm on the paper: see Count by under Grid in the controls list below.
-The page works out how many squares fit the picture from the paper (the Rust core knows only
-squares).
+The Grid counts in whole cm on the paper. The page works out how many squares fit the picture from
+the paper (the Rust core knows only squares). A photo with no paper set gets a default paper.
 
 ### The layers
 
-The order is fixed ([ARCHITECTURE.md](../ARCHITECTURE.md#the-layers)): one base, then Edges, then
-Grid.
+The order is fixed, bottom first: one base, then Grid. The base is always there and always at full
+strength; Grid has an on/off switch and an opacity.
 
-- **Base:** Photo, Values, Shapes, Paper or Pencil. Values, Shapes and Pencil have one opacity.
-  Paper is white with no photo, so only the lines show (use See photo to see the photo).
-  - **Values:** six presets (Notan, Three, Five, Shadow family, Light family, Families), Detail,
-    and Gray or Umber. The legend strip (below) shows the Munsell value of each tone, V1
+- **Base:** Photo, Values or Shapes. The card has no opacity.
+  - **Values:** five presets in a row of buttons (Notan, Three, Five, Families, Gray) and Detail.
+    The tones are gray. Gray is the photo as a plain gray picture, with no steps, so Detail does
+    nothing for it. The [legend](#the-legend) shows the Munsell value of each tone, V1
     (dark) to V9 (light). Press a swatch to hold that color in the paint mix card (see the color
-    picker in the bottom bar).
-  - **Shapes:** Paint step and Detail. Paint step is the paint order: Shadows, Halftones, Lights,
+    picker in the bottom bar).  - **Shapes:** Paint step and Detail. Paint step is the paint order: Shadows, Halftones, Lights,
     Accents (a row of four buttons). The legend lists the piles of paint to mix in that step.
-  - **Pencil:** the photo as a study for graphite pencils, easy to copy by hand. How each look and
-    knob draws, with its numbers: [how-it-works/pencil.md](how-it-works/pencil.md). The card has
-    these controls, top to bottom. A control that a look does not use is hidden.
-    - **Opacity** is the first row. Under it are three tabs: **Look**, **Effects** and **Pencils**.
-      The open tab is not saved.
-    - **Look tab.**
-      - **Look** (a select): Tone (the photo as a smooth gray picture in graphite tones; the start),
-        Drawing (Tone on a paper tooth), Hatch (lines that follow the form; the heaviest look) and
-        By pencil (only the lightest pencils up to a step). A line under the select says what the
-        look is for.
-      - **Brightness** (the core's Key: lighter or darker), **Contrast**, **Detail** (how much fine
-        detail stays) and **Highlights** (the percent of the photo left as bare paper): the sliders
-        you reach for first.
-      - **Pencils down** (By pencil only): how many pencils are down, from the lightest. A line says
-        which pencil the step is ("Step 4 of 8: HB"). The legend marks that pencil, and the slider
-        stops at the number of pencils in the set.
-      - **Auto** sets Brightness, Contrast and Highlights from the photo and says in a note what it
-        did and why. It runs by itself, once for a photo, the first time Pencil is the base and
-        those three are still at their start; the button runs it again. The note goes away when you
-        move one of the three by hand or open another photo. It is not saved.
-      - **Reset:** every knob and effect back to its start. The look and the set of pencils stay.
-    - **Effects tab:** **Smudge** (a blending stump softens the tone along the strokes), **Lifted
-      lights** (eraser marks pull the light tones back toward paper) and **Cross-hatch** (more
-      crossed lines in the darks), each a slider and shown only in the looks that draw it: Smudge and
-      Lifted lights in Tone, Drawing and Hatch; Cross-hatch in Drawing and Hatch. Then **Deep darks**
-      (the most of the picture the 9B and 7B may cover), **Local contrast** (more texture, 0 is
-      off) and, in Drawing and Hatch, a texture group: **Texture** (grain), **Paper** (Smooth,
-      Medium or Rough), **Hatch angle** and, in Hatch only, **Hatch density**.
-    - **Pencils tab:** a row of eight toggles, 9B, 7B, 5B, 2B, HB, H, 3H and 4H: tick the pencils
-      you own. The tones of the picture are the tones of those pencils and bare paper. At least one
-      pencil stays on. Below it: **Suggest pencils** with a count row (3, 4, 5 or 6), the **Suggest**
-      button, the suggested pencils as chips, and **Apply**, which sets them as your set (the legend
-      then shows only those pencils). Not saved.
-    - **Legend:** one swatch per level in the legend strip, darkest first and Paper last, with the
-      grade; the hint and the share of the photo (a grade the photo does not use says "not used")
-      are in the tip. A press holds the grade in the color picker card. In By pencil the swatch of
-      the step has a mark.
-    - Pencil is a base of its own, so Edges is off while it is shown; the Edges switch you saved stays
-      and comes back with another base. Grid works as on any base, with the dark Contrast lines of
-      Paper. On a phone the card is a bottom sheet whose body scrolls inside it, so every control can
-      be reached.
-- **Edges:** Lines, Transfer, Masses or Sketch. Amount 0 to 100 (starts at 67). Width 1 to 10 (starts at 5).
-  Even 0 to 100 (starts at 50; Lines only).
-- **Grid:** Thirds, Grid or Both. **Count by** is Cells or cm (it shows while a photo is open, so a
-  paper is set; it starts on Cells). Cells is a select: 3, 4, 6, 8, 9, 10, 12, 18, 20, 24, 30, 40 or 50.
-  With cm, Step is a slider over 1, 2, 3, 4, 5, 6, 8 and 10 cm (starts at 5), and each square is that
-  many cm on the paper of the Paper tool. The step needs not divide the paper: on 30 cm a 4 cm step
-  gives 7 whole squares and a part square at the right and the bottom. Center. Group of 2 x 2 or
-  4 x 4 squares. Width 1 to 16. Contrast lines, or one color you pick.
+- **Grid:** squares by cm. The card has the On switch (in the head), Opacity, the **step in
+  cm** and the [paper block](#the-paper-in-the-grid-card). The step is a knob over 1, 2, 3, 4, 5,
+  6, 8 and 10 cm (starts at 5). Each square is that many cm on
+  the paper. The step needs not divide the paper: on 30 cm a 4 cm step gives 7
+  whole squares and a part square at the right and the bottom. The squares start at the top left
+  corner. The line is one light line with a thin dark edge, so it shows on any part of the photo.
+  The Grid shows only while a photo is open.
+  - **Labels.** While the Grid is on, letters A, B, C ... run across the top edge of the shown
+    picture and numbers 1, 2, 3 ... down the left edge, one per square. They follow zoom and pan,
+    take no clicks and are not in an exported picture. They hide when a square is under 24 screen
+    px. There is no control for them: they follow the Grid switch.
 
 ### Keys
 
 They do nothing while the focus is in a panel, a text box or a menu.
 
 - Hold **Space** to see the bare photo.
-- The **arrow keys** move the photo 10 px. With **Shift** they move it 100 px.
 - **`[`** hides or shows the side panel.
 
 ### The photo list
 
 The left panel is the photo list and nothing else, full height.
 
-- Photos are listed newest first. A row is a small preview and the name. Hold the pointer on a row
-  and a card opens on the right with a bigger preview, the file size, the pixel size and the day
-  and time it was added.
-- The **plus** button opens a menu: **Add photos** (several at once) or **New folder**. You can also
-  drop photos on the panel or the stage. There is no limit on how many. New photos go to the top
-  of the list. Drop them on a folder row and they go into that folder.
+- Photos are listed newest first, always. A row is a small preview and the name.
+- The **plus** button adds photos (several at once). You can also drop photos from your computer
+  on the panel or the stage. There is no limit on how many. New photos go to the top of the list.
 - The **search** button opens a search box. It takes several words in any order, ignores case and
-  accents, and matches the file name and the date. It marks the match and shows a count. A search
-  shows a flat list of the matches from every folder, each with its folder path under the name.
+  accents, and matches the file name and the date. It marks the match and shows a count.
   Closing it clears it.
-- A **menu** sorts by newest, oldest, name or size. It is remembered. It sorts the photos inside
-  each folder. Folders stay first, by name.
-- A button switches the list between rows and tiles. In tiles a folder is still a full-width row,
-  and its photos are a grid under it.
 - A photo with the same name and size as one in the list replaces it, so there are no duplicates.
-- Click a photo to show it. The pen renames it and the bin deletes it. The move button puts it in
-  a folder or back at the top.
-
-#### Folders
-
-- A folder holds photos and other folders, to any depth. A photo is in one folder, or at the top.
-- A folder row has an arrow, a name and a count of the photos inside (the folders inside count
-  too). Click it to open or close it. Which folders are open is remembered.
-- Hold the pointer on a folder row for three buttons: a new folder inside, move and delete.
-  Double-click the name, or press F2, to rename it.
-- Drag a photo or a folder onto a folder row to move it in. Drop it on the open part under a
-  folder, or on empty space, to put it there (empty space is the top). A folder cannot go into
-  itself or into a folder inside it.
-- Deleting a folder deletes the photos and folders inside it from this device. A folder that holds
-  something asks first and says how many. An empty folder goes at once.
-- A photo that is picked inside a closed folder (a search result, or the photo that comes back
-  after a reload) opens the folders around it and scrolls into view.
+- Click a photo to show it. The pen renames it and the bin deletes it. The photo that comes back
+  after a reload scrolls into view.
 
 ### What is saved
 
 Everything stays in your browser, on this device.
 
-- **Settings.** The base, the switches, opacities and knobs (for Pencil: the look, every knob and
-  the set of pencils; not the Auto note or a suggestion), and the panel width and state. They are shared by every photo.
+- **Settings.** The base, the switches, the Grid opacity and the knobs, and the panel width and state.
+  They are shared by every photo. An old save that still holds a removed field (the Base opacity,
+  for one) loads, and the field is ignored.
 - **Photos.** The file of each photo is kept in IndexedDB, so a reload brings the list and the
   photo on screen back. A photo stays until you delete it. Nothing is uploaded.
 - **View.** Each photo keeps its own zoom and pan. The picture can be moved until at most 500 px of
@@ -261,8 +172,7 @@ The stage fills the whole window. The photo list floats over it on the left as a
 bottom bar and every pop-up, menu and tip are glass too. A small round handle on the panel edge hides
 or shows the panel. While the panel is open, drag the thin handle on its right
 edge to resize it, from 280 px to 720 px and never over half the window. The arrow keys move it
-16 px, Home and End jump to the limits, and a double click sets it back to 300 px. Under 768 px the panel is a drawer over the photo: it starts closed, the handle on
-the edge or `[` opens it, and a press outside or a picked photo closes it.
+16 px, Home and End jump to the limits, and a double click sets it back to 300 px.
 
 The app is dark only. The colors and sizes are in
 [design/2026-11-01-heroui-color-system.md](design/2026-11-01-heroui-color-system.md).
@@ -270,8 +180,40 @@ The app is dark only. The colors and sizes are in
 ## How it is built
 
 React 19, Hero UI v3 and Tailwind CSS v4 over the Rust core in wasm. The folders of
-`app/web/src/` are in [MAP.md](../MAP.md). Which folder may import which is in
-[ARCHITECTURE.md](../ARCHITECTURE.md#the-parts).
+`app/web/src/` are in [MAP.md](../MAP.md). Everything runs on the user's device. There is no server
+code.
+
+### The path of a photo
+
+```
+file -> browser decoder -> RGBA pixels -> layers worker (wasm Photo) -> layer pictures -> canvases
+```
+
+1. The photo worker (`features/photos/decodeWorker.ts`) decodes the photo upright (the EXIF turn is
+   applied; `orient.ts` turns it itself when a browser does not, as Safari in an installed app), so
+   the page never freezes. The page hands the RGBA pixels to the layers worker.
+2. The worker holds the wasm module. It keeps the last photos as a wasm `Photo`: the RGB copy and
+   the work picture (long side 1024 px) stay between draws, so a knob redraws from them.
+3. For each layer the worker makes one typed call on the `Photo`. The answer is an 8 byte header
+   (width and height of the work picture) and the layer as RGBA with its own alpha.
+4. The page draws each layer on its own canvas and stacks them.
+
+### The parts
+
+| Part | Where | Job |
+|---|---|---|
+| Core | `crates/atelier-core` | All pixel work: Values, Shapes, Grid. Deterministic, no clock, no randomness. A number out of range is `Error::BadInput`, never a panic. |
+| Wasm edge | `crates/atelier-wasm` | `Photo`, kept between draws, and one call per layer, over wasm-bindgen. The JS glue is built into `app/web/wasm/`. |
+| Worker and client | `app/web/src/draw/` | `worker.ts` holds the wasm and the photo and draws on request. `coreClient.ts`, `calls.ts` and `useLayers.ts` send typed calls and hand the pictures to the stage. |
+| Stage | `app/web/src/features/stage/` | The canvases, zoom and pan, the bottom bar, shortcuts. |
+| Photo list | `app/web/src/features/photos/` | The photos on this device (IndexedDB), search, thumbs. |
+| Picker | `app/web/src/features/picker/` | The color picker: reads the shown picture and gives a paint recipe (TypeScript, one color at a time; the pixel work stays in the core). |
+| Tools | `app/web/src/features/tools/` | The settings (start values and ranges) and the pop-up cards of the bottom bar. |
+| Shared UI | `app/web/src/ui/`, `lib/`, `styles/` | Fields, icons, the logo, storage helpers, the theme. |
+
+The import rule: `ui/` and `lib/` import no feature. A feature imports `ui/`, `lib/` and `draw/`.
+`App.tsx` joins the features. `@/` is an alias for `app/web/src/` (`tsconfig.json` and
+`vite.config.ts`).
 
 ### The worker and the core
 
@@ -289,42 +231,51 @@ React 19, Hero UI v3 and Tailwind CSS v4 over the Rust core in wasm. The folders
   `/sw.js` precaches the whole build (about 1.6 MB). After the first visit the app starts with no
   network. A new build takes over by itself and the page reloads once: the page looks for one on
   open, on return to the tab and every 30 minutes. There is no update toast. The Install button
-  shows when the browser can install the app.
+  shows when the browser can install the app. The worker answers only same-origin GET, and a photo
+  is never in its cache. How it is built: [development/release.md](development/release.md#the-service-worker).
 - `public/manifest.webmanifest` names the app (name, id, scope `/`, standalone, stage color), has
-  four icons, and registers the app as an image handler (Open with on desktop) and a share target
-  (Share on Android: `POST /share`). The worker keeps shared files in the `atelier-share` cache
-  until the page reads them, then empties it. A share that no service worker takes (the app never
-  opened on this device) gets a redirect to the app from the Cloudflare Worker, not an error.
+  four icons, and registers the app as an image handler (Open with on desktop). The Cloudflare
+  side is static assets only: there is no Worker script.
 - Installed in Chrome or Edge, the app uses Window Controls Overlay: there is no native title bar.
   The page draws its own, a strip in the page color along the top edge (drag it to move
-  the window). The logo and the Install button sit in it. On a wide window the photo list buttons
-  (add, search, sort, layout) sit in it too, right of the logo, and the side panel starts under it.
+  the window). The logo and the Install button sit in it. The photo list buttons
+  (add, search) sit in it too, right of the logo, and the side panel starts under it.
   Show the native title bar again (the button at the top right of the window) and the buttons go
   back into the panel. Safari always keeps its native title bar, and Ctrl+Cmd+F hides it.
 - `src/sw/` is the worker (`sw.ts`, `routes.ts`, `precache.ts`). `src/pwa/` is the page side:
   `register.ts`, `state.ts`, `usePwa.ts`, `useTitleSlot.ts`, `InstallButton.tsx`, `intake.ts`
-  (launched and shared photos) and `persist.ts` (asks the browser to keep the photo store).
+  (launched photos) and `persist.ts` (asks the browser to keep the photo store).
 - A lazy part (a tool card, the color picker) that fails to load reloads the page once
   (`pwa/reloadOnce.ts`); if it still fails, `ui/LoadBoundary.tsx` shows a short message and a
   Reload button.
 - A photo is decoded and tiled off the main thread by `features/photos/decodeWorker.ts`.
+  Measured on 2026-11-23: the memory of decoded photos is bounded (the renderers stay near 1.2 GB after
+  the second of four 22 MP photos, and keeping 1 decoded photo instead of 2 saved nothing), so there is
+  nothing to change.
 
 ### Photos on this device
 
-- Folders are a second small list (`store/folders.ts`: id, name, parent), saved in its own key, with
-  the ids of the open folders in a third. A photo names its folder (`Doc.folder`). A photo whose
-  folder is gone shows at the top. `store/tree.ts` has the questions (who is inside, counts,
-  paths) and `useFolders.ts` the state. Another tab that saves the folders wins.
 - `features/photos/store/` and `features/photos/useDocsList.ts` keep the photo list: the file bytes in IndexedDB, one
-  list with a tiny preview of each photo, and a bigger preview in a second store. A photo is the
+  list with a tiny preview of each photo. A photo is the
   same photo when its bytes are (a SHA-256 hash).
 - The list changes only through one reducer, applied in one place, which also saves the list and
   joins other tabs.
 - Trouble is handled on purpose. An unreadable file store never empties the list. Stored files
   without a list entry are deleted after 10 minutes as orphans. A list that cannot be saved shows
   an error. Two tabs join their lists.
-- Every saved value is read through a cleaner, so an old save never stops the app
-  ([ARCHITECTURE.md](../ARCHITECTURE.md#state)).
+
+### State
+
+- **The look** (base, Grid and their knobs) is saved in `localStorage` as one record.
+- **The layout** (the panel width, the panel hidden) is a second record, so a panel drag never
+  rewrites the knobs.
+- **Photos.** The file of each photo is in IndexedDB. The list and previews are small records next
+  to it. Zoom and pan are saved for each photo.
+- Every saved value is read back through a cleaner. A missing or wrong value falls back to the
+  start value, and unknown keys are dropped. Data from an older version is not upgraded; a save
+  the app does not know is ignored.
+
+Every key is in `app/web/src/lib/keys.ts`.
 
 ### Stage and zoom
 
@@ -341,5 +292,13 @@ no Provider. Buttons take `onPress`, not `onClick`.
 
 ### Tests
 
-`e2e/` holds the Playwright specs, in headless Chromium. See
-[development/testing.md](development/testing.md).
+`e2e/` holds the Playwright specs, in headless Chromium. The Rust reference pictures guard what
+each part draws. See [development/testing.md](development/testing.md).
+
+### Build and release
+
+`app/web/scripts/build-wasm.sh` (via `mise run web:wasm`) builds `crates/atelier-wasm` and writes
+the JS glue into `app/web/wasm/`. The site is static files served by a Cloudflare Worker with
+static assets only (no Worker script). The page's security headers are in
+`app/web/public/_headers`. When the glue is committed and how a deploy skips Rust:
+[development/release.md](development/release.md).

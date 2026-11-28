@@ -1,22 +1,23 @@
-// The original files and the bigger previews, in IndexedDB on this device. Nothing leaves it. A
-// reload or a closed window brings the photos back from here.
+// The original files, in IndexedDB on this device. Nothing leaves it. A reload or a closed window
+// brings the photos back from here.
 
 import { type IDBPDatabase, openDB } from "idb";
 
 const DB_NAME = "atelier";
 const STORE = "photos";
-/** The bigger previews (version 2 of the database). */
-const PREVIEWS = "previews";
+/** The old store of bigger previews (version 2 of the database); version 3 drops it. */
+const OLD_PREVIEWS = "previews";
 let opened: Promise<IDBPDatabase> | null = null;
 
 function db(): Promise<IDBPDatabase> {
 	opened ??= new Promise<IDBPDatabase>((resolve, reject) => {
 		/** Another page still holds an older version: give up now (the next call tries again). */
 		let gone = false;
-		openDB(DB_NAME, 2, {
+		openDB(DB_NAME, 3, {
 			upgrade(d) {
-				for (const name of [STORE, PREVIEWS])
-					if (!d.objectStoreNames.contains(name)) d.createObjectStore(name);
+				if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE);
+				if (d.objectStoreNames.contains(OLD_PREVIEWS))
+					d.deleteObjectStore(OLD_PREVIEWS);
 			},
 			// `openDB` waits on a blocked open; here it must fail at once
 			blocked() {
@@ -67,30 +68,9 @@ export async function loadFile(id: string): Promise<Blob | undefined> {
 
 export async function deleteFile(id: string): Promise<void> {
 	try {
-		const d = await db();
-		await d.delete(STORE, id);
-		await d.delete(PREVIEWS, id);
+		await (await db()).delete(STORE, id);
 	} catch {
 		// nothing to delete
-	}
-}
-
-/** Keeps the bigger preview (a JPEG blob) of a photo. Returns false when it could not be kept. */
-export async function savePreview(id: string, blob: Blob): Promise<boolean> {
-	try {
-		await (await db()).put(PREVIEWS, blob, id);
-		return true;
-	} catch {
-		return false;
-	}
-}
-
-/** The bigger preview of a photo, or undefined when there is none. */
-export async function loadPreview(id: string): Promise<Blob | undefined> {
-	try {
-		return await (await db()).get(PREVIEWS, id);
-	} catch {
-		return undefined;
 	}
 }
 

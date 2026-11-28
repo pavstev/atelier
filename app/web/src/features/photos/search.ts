@@ -1,17 +1,7 @@
-// The photo list search: the words, the match, the highlight, the sort and the saved choice.
+// The photo list search: the words, the match and the highlight.
 // Plain functions with no React, so the match rules are in one place.
 
-import { isRecord } from "@/lib/clean";
-import { KEYS, loadJson, saveJson } from "@/lib/storage";
 import type { Doc } from "./store";
-
-export type Sort = "newest" | "oldest" | "name" | "size";
-export const SORTS: { id: Sort; label: string }[] = [
-	{ id: "newest", label: "Newest first" },
-	{ id: "oldest", label: "Oldest first" },
-	{ id: "name", label: "Name" },
-	{ id: "size", label: "Biggest first" },
-];
 
 /** Lower case with no accents, one output char for each input char (so positions line up). */
 function fold(c: string): string {
@@ -82,33 +72,3 @@ export function highlight(
 	});
 	return out;
 }
-
-/** The photos in the chosen order. Newest keeps the saved order (the list is saved newest first). */
-export function sorted(list: Doc[], sort: Sort): Doc[] {
-	if (sort === "newest") return list;
-	const copy = [...list];
-	if (sort === "oldest") return copy.reverse();
-	if (sort === "name")
-		return copy.sort((a, b) =>
-			a.name.localeCompare(b.name, undefined, { numeric: true }),
-		);
-	return copy.sort((a, b) => b.size - a.size);
-}
-
-/** How the photos show: one row each, or tiles (a square picture with the name under it). */
-type ListLayout = "list" | "tiles";
-
-export type View = { sort: Sort; layout: ListLayout };
-
-const cleanView = (r: unknown): View => {
-	const v = isRecord(r) ? r : {};
-	return {
-		sort: SORTS.find((s) => s.id === v.sort)?.id ?? "newest",
-		layout: v.layout === "tiles" ? "tiles" : "list",
-	};
-};
-
-/** The saved sort and layout; a broken save gives the defaults. */
-export const readView = (): View => loadJson(KEYS.list, cleanView);
-
-export const writeView = (v: View) => saveJson(KEYS.list, v);

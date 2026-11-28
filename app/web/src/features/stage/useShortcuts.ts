@@ -1,10 +1,8 @@
 // The keyboard shortcuts, kept few: Space shows the bare photo (a tap keeps it on until the next
-// tap, a press longer than 300 ms peeks only while held; `seePhoto.ts` decides), the arrow keys move
-// the photo (10 px, Shift for 100 px), [ hides or shows the side panel. A key does nothing
-// when the focus is in a panel, a text box, a slider, a menu or a dialog, so those keep their own
-// keys.
+// tap, a press longer than 300 ms peeks only while held; `seePhoto.ts` decides), [ hides or shows
+// the side panel. A key does nothing when the focus is in a panel, a text box, a slider, a menu or
+// a dialog, so those keep their own keys.
 import { useEffect, useEffectEvent } from "react";
-import { ARROWS } from "@/ui/pointer";
 
 /** Where a key belongs to the thing that has the focus. */
 const OWN_KEYS =
@@ -12,14 +10,9 @@ const OWN_KEYS =
 /** Things Space presses by itself. */
 const PRESSABLE = "button, a, summary";
 
-/** How far an arrow key moves the photo, in px; with Shift the big step. */
-const STEP = 10;
-const BIG_STEP = 100;
-
 type Handlers = {
 	hasPhoto: boolean;
 	onHold: (down: boolean) => void;
-	onPan: (dx: number, dy: number) => void;
 	onPanel: () => void;
 };
 
@@ -35,11 +28,6 @@ export function useShortcuts(p: Handlers) {
 		if (e.key === "[") {
 			e.preventDefault();
 			if (!e.repeat) p.onPanel();
-		} else if (e.key in ARROWS && p.hasPhoto) {
-			e.preventDefault();
-			const [x, y] = ARROWS[e.key] as readonly [number, number];
-			const step = e.shiftKey ? BIG_STEP : STEP;
-			p.onPan(x * step, y * step);
 		} else if (e.key === " " && p.hasPhoto && !t.closest(PRESSABLE)) {
 			e.preventDefault();
 			return true;

@@ -1,19 +1,9 @@
-// A bar button that opens a card over the bar: a pop-up above the button on a wide window, a
-// bottom sheet under 768 px. The window decides which one is made, so a card has one body.
+// A bar button that opens a card over the bar: a pop-up above the button.
 // The caller holds `open`, so only one card is open at a time. A second press on the button, Esc or
 // a press outside closes it. The button is an `IconButton` with round corners.
-import { Popover, Sheet } from "@heroui/react";
+import { Popover } from "@heroui/react";
 import { type ReactNode, useEffect, useRef } from "react";
-import { NARROW } from "@/features/tools/settings";
 import { IconButton, type IconName } from "@/ui/icons";
-import { useMedia } from "@/ui/media";
-
-/**
- * The sheet backdrop passes `isDismissable` on to React Aria's modal overlay, but its type does not
- * list it. Off, the overlay does not dismiss on an outside press and does not swallow the click of
- * a legend swatch above it; the effect in `Popup` closes the sheet instead.
- */
-const OUTSIDE_PRESS_IS_OURS: object = { isDismissable: false };
 
 type ButtonProps = {
 	/** Set by Popup: the element the card anchors to in a split button. */
@@ -26,8 +16,6 @@ type ButtonProps = {
 	testid: string;
 	/** The part is on: the button looks pressed. */
 	on?: boolean;
-	/** The part is off for now: the button stays in the bar, dimmed, and its tip says why. */
-	disabled?: boolean;
 	onPress?: () => void;
 	/** Makes a split button: the main part calls this, the chevron opens the card. */
 	onToggle?: () => void;
@@ -36,15 +24,13 @@ type ButtonProps = {
 };
 
 /** The round icon button of the bar. When `on` is set it looks pressed and says so with `aria-pressed`
- * (Base when it is not Photo, Paper while Fit to paper is on). */
+ * (Base when it is not Photo). */
 function BarButton(p: ButtonProps) {
 	if (p.onToggle) {
 		const chevron = (
 			<IconButton
 				icon="down"
 				label={`${p.label} options`}
-				tip={p.disabled ? p.tip : undefined}
-				disabled={p.disabled}
 				testid={p.testid}
 				variant="ghost"
 				size="row"
@@ -66,7 +52,6 @@ function BarButton(p: ButtonProps) {
 					tip={p.tip}
 					testid={`toggle-${p.testid.replace(/^tool-/, "")}`}
 					pressed={!!p.on}
-					disabled={p.disabled}
 					placement="top"
 					className="touch-none rounded-full select-none"
 					data-bar-button
@@ -83,7 +68,6 @@ function BarButton(p: ButtonProps) {
 			tip={p.tip}
 			testid={p.testid}
 			pressed={p.on}
-			disabled={p.disabled}
 			placement="top"
 			className="touch-none rounded-full select-none"
 			data-bar-button
@@ -102,7 +86,6 @@ export default function Popup(p: {
 	button: ButtonProps;
 	children: ReactNode;
 }) {
-	const narrow = useMedia(NARROW);
 	const { open, onOpenChange } = p;
 	// When a bar button is pressed, the popover sees a focus change and asks to close; the button's
 	// own press then decides. So a close asked just after a bar button went down is ignored here.
@@ -114,9 +97,7 @@ export default function Popup(p: {
 
 	// A press outside the card closes it. The bar buttons decide for themselves (a press on the
 	// button of this card closes it, a press on another opens that one), and the lists and menus a
-	// card opens are part of the card. A sheet does the same, so a press on a legend swatch (above
-	// the scrim) holds its color and closes the sheet, as the pop-up does. The sheet does not
-	// dismiss itself on an outside press: that would swallow the click of the swatch.
+	// card opens are part of the card.
 	useEffect(() => {
 		if (!open) return;
 		let down: { x: number; y: number } | null = null;
@@ -144,32 +125,6 @@ export default function Popup(p: {
 		};
 	}, [open]);
 
-	if (narrow)
-		return (
-			<>
-				<BarButton
-					{...p.button}
-					groupRef={groupRef}
-					onPress={() => onOpenChange(!open)}
-				/>
-				<Sheet isOpen={open} onOpenChange={onOpenChange}>
-					<Sheet.Backdrop variant="transparent" {...OUTSIDE_PRESS_IS_OURS}>
-						<Sheet.Content className="max-h-[75dvh]">
-							<Sheet.Dialog
-								aria-label={p.title}
-								data-testid="tool-popup"
-								data-tool={p.id}
-							>
-								<Sheet.Handle />
-								<Sheet.Body className="flex flex-col gap-2.5 px-4 pb-6">
-									{p.children}
-								</Sheet.Body>
-							</Sheet.Dialog>
-						</Sheet.Content>
-					</Sheet.Backdrop>
-				</Sheet>
-			</>
-		);
 	const card = (
 		<Popover.Content
 			placement="top"
@@ -182,7 +137,7 @@ export default function Popup(p: {
 				aria-label={p.title}
 				data-testid="tool-popup"
 				data-tool={p.id}
-				className="flex max-h-[min(70dvh,34rem)] w-[min(20rem,calc(100vw-1rem))] flex-col gap-2.5 overflow-y-auto"
+				className="flex max-h-[min(70dvh,34rem)] w-[min(22rem,calc(100vw-1rem))] flex-col gap-2.5 overflow-y-auto"
 			>
 				{p.children}
 			</Popover.Dialog>

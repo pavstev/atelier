@@ -8,8 +8,7 @@
 			"scripts/**",
 			"playwright.config.ts",
 			"vite.config.ts",
-			"!**/wasm",
-			"!e2e/golden"
+			"!**/wasm"
 		]
 	}
 }

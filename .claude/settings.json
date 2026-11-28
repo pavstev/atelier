@@ -10,8 +10,7 @@
   },
   "permissions": {
     "ask": [
-      "Bash(ATELIER_BLESS=1 *)",
-      "Bash(mise run web:golden:bless*)"
+      "Bash(ATELIER_BLESS=1 *)"
     ],
     "deny": [
       "Bash(cargo clean*)",

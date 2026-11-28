@@ -16,4 +16,4 @@ The tasks are in `mise.toml`. The test rules are in
 ## Folders
 
 The folders are in [MAP.md](../../MAP.md). The import rule is in
-[ARCHITECTURE.md](../../ARCHITECTURE.md#the-parts).
+[docs/web-app.md](../../docs/web-app.md#the-parts).

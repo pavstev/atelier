@@ -4,8 +4,8 @@
 //! edges. [`grid_score`] compares the small steps on each of the eight column (and row) phases;
 //! one phase that stands out from the others is the grid. [`calm`] gives back the photo as it is
 //! when no grid shows. When one shows, it softens the steps across the block edges (a deblock
-//! filter) and then smooths the flat areas a little, keeping the real edges. The work picture and the
-//! edge map call it first. Same input, same bytes.
+//! filter) and then smooths the flat areas a little, keeping the real edges. The work picture
+//! calls it first when it enlarges a small photo. Same input, same bytes.
 
 use std::borrow::Cow;
 
