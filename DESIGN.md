@@ -61,6 +61,11 @@ How the Atelier web app looks and behaves, as rules. What each control does is i
   the Shapes base with the Numbers switch on, and hide while See photo is held. A number hides when
   its shape is smaller on screen than 60 % of the text height. The legend uses the same numbers.
   They are the only overlay besides the grid labels; there is no outline view.
+- **The status pill** (Mac app only) is a small glass pill at the top right of the window, shown only
+  in full screen with the side panel collapsed, where the macOS menu bar is hidden. Left to right: a
+  painting timer (click starts and pauses, double click resets), the date, the time (24 h) and the
+  battery (left out on a Mac without one). It sits above the legend column and takes the mouse
+  only on the timer. Its id is `status-pill`. See [docs/development/mac-app.md](docs/development/mac-app.md).
 - **Fixed layer order**, bottom first: one base, then Grid.
 
 ## The bar buttons

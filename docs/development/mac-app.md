@@ -31,4 +31,16 @@ guesses from the window size. The block "The Mac app (Tauri)" at the end of
   Mac-only branch);
 - the window remembers its size and place; the Tauri drop handler is off so the page takes drops.
 
+## The status pill
+
+In full screen the macOS menu bar is hidden, so the app shows its own small pill at the top right,
+only when the side panel is collapsed. It holds a painting timer (click starts and pauses, double
+click resets), the date, the time and the battery. The page code is `app/web/src/features/desktop/`.
+
+- Full screen comes from the `data-full` attribute above. The pill never shows in the browser or the PWA.
+- The battery comes from one native command, `battery` in `app/desktop/src/main.rs`. It returns the
+  text of `pmset -g batt`. The page parses it (`status.ts`) and asks again every 60 s. A Mac with no
+  battery line shows no battery. An app command needs no line in `capabilities/default.json`.
+- The timer lives in memory only. It keeps its value while the pill is hidden and resets when the app quits.
+
 The browser app and the PWA are not changed by any of this.

@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Call } from "@/draw/calls";
 import { useLayers } from "@/draw/useLayers";
+import StatusPill from "@/features/desktop/StatusPill";
 import Files from "@/features/photos/Files";
 import { usePhotos } from "@/features/photos/usePhotos";
 import type { Fixed } from "@/features/picker/Picker";
@@ -135,6 +136,8 @@ export default function App() {
 			<div className="fixed top-3 right-3 z-(--z-banner)">
 				<InstallButton />
 			</div>
+			{/* the Mac app, full screen, panel collapsed: timer, date, time, battery */}
+			<StatusPill panelCollapsed={layout.panels.left} />
 			<input
 				ref={input}
 				type="file"
