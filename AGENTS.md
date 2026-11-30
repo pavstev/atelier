@@ -132,3 +132,7 @@ and what stays out.
   - the arrow-key pan (Space and `[` stay).
   - New in round 3: the Values preset Gray (id 4, the photo as a plain gray picture) and the grid
     labels (letters across the top, numbers down the left edge, an overlay in the stage).
+- **2026-11-30:** the Shapes paint steps (Shadows, Halftones, Lights, Accents, the Paint step
+  segment, the saved `shapes.step` and the white canvas of the early steps), the three nested
+  levels of the cut, the piles per step and `values::families`. Shapes is now one flat cut in a
+  few mixes, with numbers on the shapes (`docs/how-it-works/shapes.md`).

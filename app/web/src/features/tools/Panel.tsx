@@ -6,12 +6,14 @@
 import { GRID_CM } from "@/features/size/paper";
 import SizeCard from "@/features/size/SizeCard";
 import type { SizeState } from "@/features/size/useSize";
-import { Knob, Segment, Toggle } from "@/ui/fields";
+import { Knob, Segment, Toggle, ToggleRow } from "@/ui/fields";
 import { BASE_NAMES, baseIndex } from "./baseName";
 import {
 	BASES,
 	LABELS,
 	type Look,
+	MIXES_MAX,
+	MIXES_MIN,
 	OPACITY_MIN,
 	type SetLook,
 	type StageId,
@@ -28,7 +30,13 @@ export type ToolCardProps = Props & {
 	id: StageId;
 	/** The paper or canvas of the photo, shown in the Grid card. */
 	size: SizeState;
+	/** How many shapes and mixes the drawn Shapes picture has, or null while it is not drawn. */
+	shapeFacts?: { shapes: number; mixes: number } | null;
 };
+
+/** "1 shape" or "48 shapes". */
+const countOf = (n: number, one: string, many = `${one}s`) =>
+	`${n} ${n === 1 ? one : many}`;
 
 /** Changes the settings of one part of the look. */
 const setter =
@@ -110,18 +118,34 @@ export function ToolBody(p: ToolCardProps) {
 					)}
 					{s.base.kind === "shapes" && (
 						<>
-							<Segment
-								stacked
-								testid="shapes-step"
-								label="Paint step"
-								options={LABELS.shapesStep}
-								{...bind("shapes", "step")}
-							/>
 							<Knob
 								testid="shapes-detail"
 								label="Detail"
 								{...bind("shapes", "detail")}
 							/>
+							<Knob
+								testid="shapes-mixes"
+								label="Mixes"
+								min={MIXES_MIN}
+								max={MIXES_MAX}
+								step={1}
+								{...bind("shapes", "mixes")}
+							/>
+							<ToggleRow
+								testid="shapes-numbers"
+								label="Numbers"
+								on={s.shapes.numbers}
+								onChange={(numbers) => set("shapes", { numbers })}
+							/>
+							{p.shapeFacts && (
+								<p
+									data-testid="shapes-facts"
+									className="text-xs text-muted tabular-nums"
+								>
+									{countOf(p.shapeFacts.shapes, "shape")},{" "}
+									{countOf(p.shapeFacts.mixes, "mix", "mixes")}
+								</p>
+							)}
 						</>
 					)}
 				</>

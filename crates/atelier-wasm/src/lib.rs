@@ -57,10 +57,19 @@ fn values_of(work: &Rgb, preset: u32, detail: f64) -> Result<Vec<u8>> {
     Ok(with_swatches(&layer, &tones))
 }
 
-/// Shapes on a work picture, with the piles after the layer. See [`Photo::shapes`].
-fn shapes_of(work: &Rgb, step: u32, detail: f64) -> Result<Vec<u8>> {
-    let (layer, piles) = render::shapes_layer(work, step, detail)?;
-    Ok(with_swatches(&layer, &piles))
+/// Shapes on a work picture, with the mixes and the anchors after the layer. See
+/// [`Photo::shapes`].
+fn shapes_of(work: &Rgb, detail: f64, mixes: u32) -> Result<Vec<u8>> {
+    let (layer, mixes, anchors) = render::shapes_layer(work, detail, mixes)?;
+    let mut out = with_swatches(&layer, &mixes);
+    out.extend_from_slice(&(anchors.len() as u32).to_le_bytes());
+    for a in &anchors {
+        out.extend_from_slice(&a.x.to_le_bytes());
+        out.extend_from_slice(&a.y.to_le_bytes());
+        out.extend_from_slice(&a.r.to_le_bytes());
+        out.push(a.mix);
+    }
+    Ok(out)
 }
 
 /// The Grid on a work picture. See [`Photo::grid`].
@@ -126,14 +135,16 @@ impl Photo {
         run(|| values_of(self.prepare(long)?, preset, detail))
     }
 
-    /// The Shapes layer: flat shapes in a paint order, opaque. `step` is 0 to 3 (Shadows,
-    /// Halftones, Lights, Accents); each step adds to the ones before. After the layer come one
-    /// byte with the pile count and 3 bytes (RGB) per pile to mix in that step, darkest first.
+    /// The Shapes layer: flat shapes, each in one of at most `mixes` (4 to 24) mixes of paint,
+    /// opaque. After the layer come one byte with the mix count and 3 bytes (RGB) per mix,
+    /// darkest first; then the anchor count (u32 little endian) and 7 bytes per shape: `x`, `y`
+    /// and `r` (u16 little endian, px of the work picture) and the mix (u8, its index in the
+    /// mixes), the place of its number.
     ///
     /// # Errors
     /// A number out of range.
-    pub fn shapes(&mut self, long: u32, step: u32, detail: f64) -> JsResult<Vec<u8>> {
-        run(|| shapes_of(self.prepare(long)?, step, detail))
+    pub fn shapes(&mut self, long: u32, detail: f64, mixes: u32) -> JsResult<Vec<u8>> {
+        run(|| shapes_of(self.prepare(long)?, detail, mixes))
     }
 
     /// The Grid layer: one white line with a thin dark edge on a clear layer, squares from the top
@@ -195,11 +206,15 @@ mod tests {
         assert_eq!(&grid[..8], &[64, 0, 0, 0, 48, 0, 0, 0]);
         assert_eq!(grid.len(), 8 + 64 * 48 * 4);
         let body = 8 + 64 * 48 * 4;
-        let shapes = shapes_of(&work, 3, 50.0).unwrap();
+        let shapes = shapes_of(&work, 50.0, 12).unwrap();
         assert_eq!(&shapes[..8], &[64, 0, 0, 0, 48, 0, 0, 0]);
         let n = usize::from(shapes[body]);
-        assert_eq!(shapes.len(), body + 1 + 3 * n);
-        assert!(shapes_of(&work, 4, 50.0).is_err());
+        let at = body + 1 + 3 * n;
+        let count = u32::from_le_bytes(shapes[at..at + 4].try_into().unwrap()) as usize;
+        assert!(count >= 1);
+        assert_eq!(shapes.len(), at + 4 + 7 * count);
+        assert!(shapes[at + 4..].chunks(7).all(|a| usize::from(a[6]) < n));
+        assert!(shapes_of(&work, 50.0, 3).is_err());
         assert!(grid[8..].chunks(4).any(|p| p[3] == 0) && grid[8..].chunks(4).any(|p| p[3] > 0));
     }
 

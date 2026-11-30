@@ -8,7 +8,7 @@ description: Run real photos through the Atelier parts (Values, Shapes, Grid) wi
 The reference tests (`cargo refs`) use one synthetic picture. A real photo shows more. The
 bench (`crates/atelier-core/examples/bench.rs`) calls the same typed layer calls as the web app
 (`values_layer`, `shapes_layer`, `grid_layer`), with the start values of `LOOK`
-in `app/web/src/features/tools/settings.ts`, on a 1024 px work picture. It needs no browser.
+in `app/web/src/features/tools/look.ts`, on a 1024 px work picture. It needs no browser.
 
 ## Rules
 
@@ -36,7 +36,7 @@ is shown are in the `//!` of `bench.rs`.
 
 2. Make the change. Render again with the tag `after`. Add a name filter as a 5th argument to run
    one photo only.
-   `BENCH_*` env vars override the start values for one run; the list is in the `//!` of
+   `BENCH_*` env vars override the start values for one run (for Shapes `BENCH_SHAPES_DETAIL` and `BENCH_SHAPES_MIXES`); the list is in the `//!` of
    `crates/atelier-core/examples/bench.rs`. For example
    `BENCH_VALUES_PRESET=2 cargo run -q --release -p atelier-core --example bench -- render IN OUT after-m1`.
 3. Stack them:

@@ -23,9 +23,16 @@ export type WorkerRequest =
 /** A good answer to a `load`: how many photos the worker holds now. */
 export type LoadAnswer = { id: number; ok: true; kind: "load"; held: number };
 
-/** What a draw tells besides the picture: for Values and Shapes the tones or piles. */
+/**
+ * One Shapes number: the point (x, y) in the work picture in px, the free radius r there in work
+ * picture px, and the 0-based index of its mix. The number shown is `mix + 1`.
+ */
+export type Anchor = { x: number; y: number; r: number; mix: number };
+
+/** What a draw tells besides the picture: for Values the tones, for Shapes the mixes and the anchors. */
 export type DrawExtras = {
 	tones?: Rgb[];
+	anchors?: Anchor[];
 };
 
 /** A good answer to a `draw`: the picture and its `DrawExtras`. */

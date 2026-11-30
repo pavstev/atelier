@@ -76,21 +76,23 @@ export class Photo {
         }
     }
     /**
-     * The Shapes layer: flat shapes in a paint order, opaque. `step` is 0 to 3 (Shadows,
-     * Halftones, Lights, Accents); each step adds to the ones before. After the layer come one
-     * byte with the pile count and 3 bytes (RGB) per pile to mix in that step, darkest first.
+     * The Shapes layer: flat shapes, each in one of at most `mixes` (4 to 24) mixes of paint,
+     * opaque. After the layer come one byte with the mix count and 3 bytes (RGB) per mix,
+     * darkest first; then the anchor count (u32 little endian) and 7 bytes per shape: `x`, `y`
+     * and `r` (u16 little endian, px of the work picture) and the mix (u8, its index in the
+     * mixes), the place of its number.
      *
      * # Errors
      * A number out of range.
      * @param {number} long
-     * @param {number} step
      * @param {number} detail
+     * @param {number} mixes
      * @returns {Uint8Array}
      */
-    shapes(long, step, detail) {
+    shapes(long, detail, mixes) {
         try {
             const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-            wasm.photo_shapes(retptr, this.__wbg_ptr, long, step, detail);
+            wasm.photo_shapes(retptr, this.__wbg_ptr, long, detail, mixes);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);

@@ -78,7 +78,6 @@ test("test_out_of_range_save_loads_with_start_values", async ({ studio }) => {
 		values: { preset: 7, detail: 50, tint: 2 },
 		shapes: { step: 9, detail: 500 },
 		retired: { on: true, opacity: 100, mode: 4, amount: 150 },
-		pencil: { look: 1, mask: 12 },
 		grid: { on: true, opacity: 0, mode: 5, cells: 6, unit: 9, cm: 7 },
 	});
 	await page.reload();
@@ -94,10 +93,10 @@ test("test_out_of_range_save_loads_with_start_values", async ({ studio }) => {
 	expect(saved.base.kind).toBe("values");
 	// a preset past Gray and the cut Umber tint are gone
 	expect(saved.values).toEqual({ preset: 1, detail: 50 });
-	expect(saved.shapes).toEqual({ step: 3, detail: 50 });
-	// a key the page does not know is dropped, so are the cut Pencil part and the old Grid knobs
+	// the cut Paint step is dropped, a detail past 100 is the start value, Mixes and Numbers are new
+	expect(saved.shapes).toEqual({ detail: 50, mixes: 12, numbers: true });
+	// a key the page does not know is dropped, so are the old Grid knobs
 	expect("retired" in saved).toBe(false);
-	expect("pencil" in saved).toBe(false);
 	expect(saved.grid).toEqual({ on: true, opacity: 100, cm: 5 });
 	await expect(page.getByTestId("error")).toHaveCount(0);
 });

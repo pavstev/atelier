@@ -1,5 +1,6 @@
-// The legend column (`LegendStrip`). Values and Shapes: one swatch per tone or pile, with its Munsell
-// value; a press holds that color in the paint mix card of the color picker (`features/picker`).
+// The legend column (`LegendStrip`). Values: one swatch per tone, with its Munsell value. Shapes: one
+// swatch per mix, with its number. A press holds that color in the paint mix card of the color
+// picker (`features/picker`).
 import type { ComponentProps, ReactNode } from "react";
 import type { Rgb } from "@/draw/calls";
 import { css, hex, ink, munsellValue } from "@/features/picker/color";
@@ -61,24 +62,31 @@ function Swatch({
 	);
 }
 
-/** The legend: one button per tone or pile. A press holds that color in the paint mix card. */
+/**
+ * The legend: one button per tone or mix. A press holds that color in the paint mix card. With
+ * `numbered` (Shapes) a swatch shows its mix number, 1 to M as given (darkest first), the same
+ * number the shapes carry; its Munsell value moves to the title. Else it shows its Munsell value.
+ */
 export function Legend(p: {
 	tones: readonly Rgb[];
 	label: string;
+	numbered?: boolean;
 	onPick: (f: Fixed) => void;
 }) {
 	return (
 		<Strip label={p.label}>
 			{p.tones.map((t, i) => {
 				const v = `V${munsellValue(t)}`;
+				const name = p.numbered ? `Mix ${i + 1}` : v;
 				return (
 					<Swatch
-						// biome-ignore lint/suspicious/noArrayIndexKey: two piles can share a color; the list never reorders
+						// biome-ignore lint/suspicious/noArrayIndexKey: two mixes can share a color; the list never reorders
 						key={`${i}-${t.join(",")}`}
 						tone={t}
-						text={v}
-						label={v}
-						aria={`Paint mix for ${v} ${hex(t)}`}
+						text={p.numbered ? String(i + 1) : v}
+						label={name}
+						aria={`Paint mix for ${name} ${hex(t)}`}
+						title={p.numbered ? v : undefined}
 						onPick={p.onPick}
 						className="size-9 border-separator"
 						button="size-full"

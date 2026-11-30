@@ -30,7 +30,7 @@ use std::collections::BTreeMap;
 
 use crate::error::{Error, Result, unit};
 use crate::filters::{self, percentile};
-use crate::img::{Rgb, neighbors4, size_factor};
+use crate::img::{Rgb, neighbors4, right_down, size_factor};
 use crate::oklab;
 use crate::srgb::{l_star, linear_luma_of};
 
@@ -319,22 +319,16 @@ fn small_regions(r: &Regions, min_px: u32) -> Vec<u32> {
 fn border_graph(r: &Regions, w: usize, h: usize, min_px: u32) -> Vec<BTreeMap<u32, u32>> {
     // Borders that touch a small region, as sorted (owner, other) keys.
     let mut keys: Vec<u64> = Vec::new();
-    for p in 0..w * h {
-        let (x, y) = (p % w, p / w);
-        for q in [(x + 1 < w).then(|| p + 1), (y + 1 < h).then(|| p + w)]
-            .into_iter()
-            .flatten()
-        {
-            let (a, b) = (r.comp[p], r.comp[q]);
-            if a == b {
-                continue;
-            }
-            if r.size[a as usize] < min_px {
-                keys.push(u64::from(a) << 32 | u64::from(b));
-            }
-            if r.size[b as usize] < min_px {
-                keys.push(u64::from(b) << 32 | u64::from(a));
-            }
+    for (p, q) in right_down(w, h) {
+        let (a, b) = (r.comp[p], r.comp[q]);
+        if a == b {
+            continue;
+        }
+        if r.size[a as usize] < min_px {
+            keys.push(u64::from(a) << 32 | u64::from(b));
+        }
+        if r.size[b as usize] < min_px {
+            keys.push(u64::from(b) << 32 | u64::from(a));
         }
     }
     keys.sort_unstable();
@@ -522,34 +516,6 @@ fn split_in(l: &[f32], lo: f32, hi: f32, total: usize) -> Option<(f32, f64)> {
         .map(|(b, g)| ((b + 1) as f32 * bin as f32, g * bin * bin))
 }
 
-/// The light and shadow families of a picture, for the paint order of the Shapes view.
-pub(crate) struct Families {
-    /// The L* of every pixel after the shadow lift: closer to what the eye sees than what the
-    /// camera kept.
-    pub(crate) lifted: Vec<f32>,
-    /// The light/shadow break, the cut of the notan.
-    pub(crate) brk: f32,
-    /// The cut between the halftones and the lights, inside the light family.
-    pub(crate) half: f32,
-}
-
-/// The [`Families`] of `work`, cut the way the Values view cuts it. The halftone cut is the Otsu
-/// cut of the light family, or halfway from the break to its 98th percentile when that family
-/// is too small to split.
-pub(crate) fn families(work: &Rgb) -> Families {
-    let a = analyze(work);
-    let brk = family_break(&a, NOTAN_CLAMP);
-    let half = split_in(&a.smooth, brk, f32::MAX, a.smooth.len()).map_or_else(
-        || f32::midpoint(brk, percentile(&a.smooth, 0.98)),
-        |(c, _)| c,
-    );
-    Families {
-        lifted: a.lifted,
-        brk,
-        half,
-    }
-}
-
 /// The cuts of the three value preset. The first is the light/shadow break. The second is the
 /// Otsu cut inside the bigger family, so the main mass gets the second step. So no step crosses
 /// the break: a lit plane is never grouped with a shadow, the rule of the light and shadow
@@ -686,7 +652,7 @@ fn paint_tones(labels: &[u8], tones: &[f32], w: usize, h: usize) -> (Rgb, Vec<[u
         px.copy_from_slice(&colors[usize::from(s)]);
         used[usize::from(s)] = true;
     }
-    // the tones in the picture, darkest first, as the Munsell scale runs and as the Shapes piles
+    // the tones in the picture, darkest first, as the Munsell scale runs and as the Shapes mixes
     // come; a step that paints no pixel is not a tone to mix
     let mut order: Vec<usize> = (0..tones.len()).filter(|&i| used[i]).collect();
     order.sort_by(|&a, &b| tones[a].total_cmp(&tones[b]));

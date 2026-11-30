@@ -1,6 +1,6 @@
 // A smooth copy of a picture for the stage while it is shown small. A big canvas scaled down by a
-// CSS transform is sampled with few taps, so fine detail turns to specks (a photo) or rings (the
-// lines of a Hatch). Below `SMOOTH_BELOW` of its own size the stage shows a copy that is halved step
+// CSS transform is sampled with few taps, so fine detail turns to specks (a photo) or broken thin
+// lines (the grid). Below `SMOOTH_BELOW` of its own size the stage shows a copy that is halved step
 // by step down to the shown size instead. `smoothTarget` says if and how big; `downscale` draws it.
 // The full-size canvas stays: it is the data (the picker reads `ImageData`, not this copy).
 

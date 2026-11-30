@@ -3,14 +3,14 @@
 //! gives a picture back.
 //!
 //! Knobs (`detail`) are percent, 0.0 to 100.0, and reach the tool as 0.0 to 1.0 in steps of a
-//! tenth of a percent. `preset`, `step` and `milli` are plain counts. Every number out of its
+//! tenth of a percent. `preset`, `mixes` and `milli` are plain counts. Every number out of its
 //! range or not a number, and every picture of the wrong shape, is an [`Error::BadInput`], never a
 //! panic.
 //!
 //! | view | preset or step | other knobs |
 //! |---|---|---|
 //! | values | 0 notan, 1 three, 2 five, 3 families, 4 gray | `detail` (none for gray) |
-//! | shapes | step 0 shadows, 1 halftones, 2 lights, 3 accents | `detail` |
+//! | shapes | `mixes` 4 to 24, the most paint mixes | `detail` |
 //! | layers | `values_layer`, `shapes_layer`, `grid_layer`: RGBA | values and shapes: alpha 255; grid: alpha only on lines, `milli` the squares across the width in thousandths (100 to 500000), one white line with a thin dark edge, from the top left corner |
 //!
 //! The photo comes in as RGB, already decoded and turned upright by the page (the browser
@@ -24,6 +24,8 @@ use crate::img::Rgb;
 use crate::resize::resize_lanczos;
 use crate::shapes;
 use crate::values;
+
+pub use crate::shapes::{Anchor, Painted};
 
 /// The long side range of the prepare view, in px.
 const LONG_RANGE: std::ops::RangeInclusive<u32> = 8..=4096;
@@ -107,16 +109,22 @@ pub fn values_view(work: &Rgb, preset: u32, detail: f64) -> Result<(Rgb, Vec<[u8
     values::view(work, preset, detail)
 }
 
-/// Shapes as a paint order (see [`shapes::steps_view`]). `step` 0 shadows, 1 halftones, 2 lights,
-/// 3 accents; each step adds its shapes to the ones before, on a white canvas. `detail` in percent. Gives the picture and the piles of paint mixed in
-/// `step`, darkest first.
+/// Shapes (see [`shapes::view`]): the photo cut into flat shapes, each painted in one of at most
+/// `mixes` mixes of paint (4 to 24), the whole picture filled. `detail` in percent: about 20
+/// shapes at 0, 55 at 50, 150 at 100. Gives the picture, the mixes (darkest first) and one anchor
+/// per shape for its number.
 ///
 /// # Errors
 /// A number out of range.
-pub fn shapes_view(work: &Rgb, step: u32, detail: f64) -> Result<(Rgb, Vec<[u8; 3]>)> {
+pub fn shapes_view(work: &Rgb, detail: f64, mixes: u32) -> Result<Painted> {
     let work = image(work, 3, "work")?;
-    let step = pick(step, 0, u32::from(shapes::STEP_MAX), "shapes step")?;
-    shapes::steps_view(work, step, knob(detail, "detail")?)
+    let mixes = pick(
+        mixes,
+        u32::from(shapes::MIXES_MIN),
+        u32::from(shapes::MIXES_MAX),
+        "shapes mixes",
+    )?;
+    shapes::view(work, knob(detail, "detail")?, mixes)
 }
 
 /// A see-through layer: RGBA, `rgba.len() == width * height * 4`, straight (not premultiplied)
@@ -158,13 +166,17 @@ pub fn values_layer(work: &Rgb, preset: u32, detail: f64) -> Result<(Layer, Vec<
     values_view(work, preset, detail).map(|(v, tones)| (opaque(&v), tones))
 }
 
-/// Shapes as an opaque layer, and the piles mixed in the step (RGB bytes, darkest first). Same
-/// numbers as [`shapes_view`].
+/// Shapes as an opaque layer, the mixes (RGB bytes, darkest first) and the anchors. Same numbers
+/// as [`shapes_view`].
 ///
 /// # Errors
 /// A number out of range.
-pub fn shapes_layer(work: &Rgb, step: u32, detail: f64) -> Result<(Layer, Vec<[u8; 3]>)> {
-    shapes_view(work, step, detail).map(|(v, piles)| (opaque(&v), piles))
+pub fn shapes_layer(
+    work: &Rgb,
+    detail: f64,
+    mixes: u32,
+) -> Result<(Layer, Vec<[u8; 3]>, Vec<Anchor>)> {
+    shapes_view(work, detail, mixes).map(|p| (opaque(&p.picture), p.mixes, p.anchors))
 }
 
 /// The grid lines alone, clear everywhere else: `milli` is the squares across the width in

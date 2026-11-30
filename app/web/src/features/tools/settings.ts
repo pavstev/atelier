@@ -7,7 +7,14 @@ import { KEYS, loadJson, usePersisted } from "@/lib/storage";
 import { cleanLook, type Look } from "./look";
 
 // The look itself (its type, start values, ranges and cleaner) lives in `look.ts`.
-export { BASES, type Look, OPACITY_MIN, VALUES_GRAY } from "./look";
+export {
+	BASES,
+	type Look,
+	MIXES_MAX,
+	MIXES_MIN,
+	OPACITY_MIN,
+	VALUES_GRAY,
+} from "./look";
 
 /** The stacked layers, bottom first: the base (Values or Shapes) and Grid. */
 export const STAGE_IDS = ["base", "grid"] as const;
@@ -67,7 +74,6 @@ const cleanLayout = (raw: unknown): Layout => parse(layoutSchema, raw);
 
 export const LABELS = {
 	valuesPreset: ["Notan", "Three", "Five", "Families", "Gray"],
-	shapesStep: ["Shadows", "Halftones", "Lights", "Accents"],
 };
 
 /**
@@ -82,7 +88,12 @@ export function callFor(
 ): Call | null {
 	switch (id) {
 		case "shapes":
-			return { layer: "shapes", ...s.shapes };
+			// `numbers` stays out: the switch only hides the overlay, so it must not redraw
+			return {
+				layer: "shapes",
+				detail: s.shapes.detail,
+				mixes: s.shapes.mixes,
+			};
 		case "values":
 			return { layer: "values", ...s.values };
 		case "grid":

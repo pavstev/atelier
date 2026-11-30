@@ -6,7 +6,7 @@ export type LayerId = "shapes" | "values" | "grid";
 export type Rgb = readonly [number, number, number];
 
 export type Call =
-	| { layer: "shapes"; step: number; detail: number }
+	| { layer: "shapes"; detail: number; mixes: number }
 	| { layer: "values"; preset: number; detail: number }
 	| {
 			layer: "grid";

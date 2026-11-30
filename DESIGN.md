@@ -49,11 +49,18 @@ How the Atelier web app looks and behaves, as rules. What each control does is i
 - **Pop-up cards.** A bar button opens its card above the button. One card is open at a time. A
   second press, Esc or a press outside closes it. A drag on the photo pans and keeps the card open.
 - **The legend** is a glass column of swatches along the right edge of the stage, the same in the
-  browser and in the Mac app. It has no button. It shows the legend of Values or Shapes. A swatch
-  press holds its color in the picker card.
+  browser and in the Mac app. It has no button. It shows the legend of Values (the Munsell value of
+  each tone) or Shapes (the number of each mix, 1 to M, darkest first). A swatch press holds its
+  color in the picker card.
 - **The grid labels** are an overlay in the stage, in screen space: letters across the top edge and
   numbers down the left edge of the shown picture. They follow zoom and pan, take no pointer events
   and hide when a square is under 24 screen px.
+- **The Shapes numbers** are a second overlay of the stage (`ShapeNumbers.tsx`), placed like the
+  grid labels: the number of the mix on each shape, in light text with a thin dark outline. They
+  follow zoom and pan, take no pointer events (the picker and the pan still work), show only for
+  the Shapes base with the Numbers switch on, and hide while See photo is held. A number hides when
+  its shape is smaller on screen than 60 % of the text height. The legend uses the same numbers.
+  They are the only overlay besides the grid labels; there is no outline view.
 - **Fixed layer order**, bottom first: one base, then Grid.
 
 ## The bar buttons
@@ -80,6 +87,9 @@ How the Atelier web app looks and behaves, as rules. What each control does is i
   then the paper block: the paper chips, the Width and Height boxes (`NumberBox`), the fact line
   and the switch "Cut photo to paper" (on at the start). The line is one light line with a thin
   dark edge, and the squares start at the top left corner.
+- **The Shapes card** (the Base card with Shapes picked) has the Base choice, then Detail and Mixes
+  (`Knob`), the Numbers switch (`Toggle`, label on the left like a knob) and a fact line such as
+  "48 shapes, 12 mixes". There is no Paint step.
 
 ## The widget rule
 
@@ -97,7 +107,7 @@ Pick the control by the number and the length of the options. The controls are i
 
 ## Words
 
-- Plain words a painter uses: "See photo", "Detail", "Paint step". No code
+- Plain words a painter uses: "See photo", "Detail", "Mixes". No code
   names, no jargon in a label.
 - Labels are short, in sentence case. A tip says what a button does in a few words ("Grid: squares
   by cm").
@@ -114,7 +124,8 @@ Browser tests find every control by `data-testid`. To find a real id:
 | A split button | `group-<tool>` holds `toggle-<tool>` (the switch) and `tool-<tool>` (the chevron) |
 | The open card | `tool-popup` with `data-tool`, and its body `tools` |
 | An opacity slider | `opacity-<layer>`: `opacity-grid` (the Base has none) |
-| A setting | `<part>-<setting>`: `values-detail`, `grid-step` |
+| A setting | `<part>-<setting>`: `values-detail`, `grid-step`, `shapes-detail`, `shapes-mixes`, `shapes-numbers` (a switch) |
+| The Shapes fact line, and its numbers on the stage | `shapes-facts`; `shape-numbers` holds one `shape-number` for each number shown |
 | The paper block of the Grid card | `size-<thing>`: `size-preset`, `size-width`, `size-height`, `size-cut` (the cut switch), `size-fact` |
 | A tab | `<card>-tab-<id>` (no card has tabs now) |
 | One of many in a row | one id for each item, and a `data-*` for which: `size-preset` with `data-preset` |

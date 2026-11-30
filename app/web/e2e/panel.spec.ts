@@ -29,9 +29,13 @@ test("test_base_is_one_choice", async ({ studio }) => {
 	await studio.base("values");
 	await expect(page.getByTestId("values-preset")).toBeVisible();
 	await expect(page.getByTestId("values-tint")).toHaveCount(0);
-	await expect(page.getByTestId("shapes-step")).toHaveCount(0);
+	await expect(page.getByTestId("shapes-detail")).toHaveCount(0);
 	await studio.base("shapes");
-	await expect(page.getByTestId("shapes-step")).toBeVisible();
+	await expect(page.getByTestId("shapes-detail")).toBeVisible();
+	await expect(page.getByTestId("shapes-mixes")).toBeVisible();
+	await expect(page.getByTestId("shapes-numbers")).toBeVisible();
+	// the cut Paint step is gone
+	await expect(page.getByTestId("shapes-step")).toHaveCount(0);
 	await expect(page.getByTestId("values-preset")).toHaveCount(0);
 	await expect(page.locator("[data-testid^=layer-canvas-]")).toHaveCount(1);
 });
@@ -80,16 +84,56 @@ test("test_legend_shows_munsell_values", async ({ studio }) => {
 	};
 	// darkest first, as the Munsell scale runs
 	expect(await lum(0)).toBeLessThan(await lum(n - 1));
-	// Shapes lists the piles to mix in its step, as Munsell values too. A step may have none.
+	// Shapes lists its mixes, numbered 1 to M, darkest first
 	await studio.base("shapes");
 	await expect(page.getByTestId("layer-canvas-base")).toBeVisible();
 	await expect(page.getByLabel("Value legend")).toHaveCount(0);
-	const piles = page.getByLabel("Mix piles");
-	if (await piles.count()) {
-		await expect(piles.getByTestId("legend-swatch").first()).toHaveText(
-			/^V\d+$/,
-		);
+	const mixes = page.getByLabel("Mixes");
+	await expect(mixes.getByTestId("legend-swatch").first()).toBeVisible();
+	const m = await mixes.getByTestId("legend-swatch").count();
+	expect(m).toBeGreaterThanOrEqual(2);
+	await expect(mixes.getByTestId("legend-swatch")).toHaveText(
+		Array.from({ length: m }, (_, i) => String(i + 1)),
+	);
+});
+
+test("test_shapes_numbers_show_on_the_stage_and_the_switch_hides_them", async ({
+	studio,
+}) => {
+	const { page } = studio;
+	await studio.openSynthetic();
+	await studio.base("shapes");
+	const numbers = page.getByTestId("shape-number");
+	// no number before Shapes is drawn would be a pass for the wrong reason: wait for the first
+	await expect(numbers.first()).toBeVisible({ timeout: 30_000 });
+	// the fact line counts the shapes and the mixes
+	await expect(page.getByTestId("shapes-facts")).toHaveText(
+		/^\d+ shapes?, \d+ mixes?$/,
+	);
+	// each number is a mix number of the legend; the overlay takes no mouse
+	const m = await page.getByLabel("Mixes").getByTestId("legend-swatch").count();
+	const texts = await numbers.allTextContents();
+	for (const t of texts) {
+		expect(Number(t)).toBeGreaterThanOrEqual(1);
+		expect(Number(t)).toBeLessThanOrEqual(m);
 	}
+	await expect(page.getByTestId("shape-numbers")).toHaveCSS(
+		"pointer-events",
+		"none",
+	);
+	// the switch off hides them, and does not draw again
+	const prev = await studio.stamp();
+	await studio.tool("base");
+	await page.getByTestId("shapes-numbers").click();
+	await expect(numbers).toHaveCount(0);
+	await expect(page.getByTestId("shape-numbers")).toHaveCount(0);
+	expect(await studio.stamp()).toBe(prev);
+	// the switch on brings them back
+	await page.getByTestId("shapes-numbers").click();
+	await expect(numbers.first()).toBeVisible();
+	// the Values base has no numbers
+	await studio.base("values");
+	await expect(numbers).toHaveCount(0);
 });
 
 test("test_legend_color_is_held_in_the_paint_mix_card", async ({ studio }) => {

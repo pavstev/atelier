@@ -3,13 +3,13 @@
 
 import { keepNewest } from "@/lib/lru";
 import init, { Photo } from "../../wasm/atelier_wasm.js";
-import type { Call, Rgb } from "./calls";
+import type { Call } from "./calls";
 import {
-	type DrawExtras,
 	PHOTO_GONE,
 	type WorkerRequest,
 	type WorkerResponse,
 } from "./messages";
+import { splitDraw } from "./split";
 
 /**
  * How many photos the worker keeps: the one on screen. A photo that was dropped is sent again
@@ -38,36 +38,12 @@ function keep(id: number, p: Photo): void {
 function draw(p: Photo, long: number, c: Call): Uint8Array {
 	switch (c.layer) {
 		case "shapes":
-			return p.shapes(long, c.step, c.detail);
+			return p.shapes(long, c.detail, c.mixes);
 		case "values":
 			return p.values(long, c.preset, c.detail);
 		case "grid":
 			return p.grid(long, c.milli);
 	}
-}
-
-/**
- * Splits a core answer: `[w u32][h u32][w*h*4 rgba]`, and for Values and Shapes one count byte
- * and 3 bytes per tone (or pile) after the pixels.
- */
-function splitDraw(out: Uint8Array): DrawExtras & {
-	width: number;
-	height: number;
-	rgba: Uint8Array<ArrayBuffer>;
-} {
-	const head = new DataView(out.buffer, out.byteOffset, 8);
-	const width = head.getUint32(0, true);
-	const height = head.getUint32(4, true);
-	const end = 8 + width * height * 4;
-	const rgba = out.slice(8, end);
-	if (out.length <= end) return { width, height, rgba };
-	const count = out[end];
-	const tones: Rgb[] = [];
-	for (let i = 0; i < count; i++) {
-		const at = end + 1 + i * 3;
-		tones.push([out[at], out[at + 1], out[at + 2]]);
-	}
-	return { width, height, rgba, tones };
 }
 
 const reply = (msg: WorkerResponse, transfer: Transferable[] = []) =>
@@ -86,7 +62,7 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
 		const t = performance.now();
 		const out = draw(p, r.long, r.call);
 		const ms = performance.now() - t;
-		const { width, height, rgba: pixels, tones } = splitDraw(out);
+		const { width, height, rgba: pixels, tones, anchors } = splitDraw(out);
 		reply(
 			{
 				id: r.id,
@@ -96,6 +72,7 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
 				height,
 				rgba: pixels.buffer,
 				tones,
+				anchors,
 				ms,
 			},
 			[pixels.buffer],

@@ -49,7 +49,7 @@ fn test_opaque_layers_have_alpha_255() {
     let w = work();
     for l in [
         values_layer(&w, 0, 50.0).unwrap().0,
-        shapes_layer(&w, 3, 50.0).unwrap().0,
+        shapes_layer(&w, 50.0, 12).unwrap().0,
     ] {
         assert!(l.rgba.chunks(4).all(|o| o[3] == 255));
     }
@@ -112,33 +112,33 @@ fn test_values_tones_are_darkest_first_and_painted() {
 #[test]
 fn test_shapes_layer_color_only() {
     let w = work();
-    let (layer, piles) = shapes_layer(&w, 3, 50.0).unwrap();
-    let (view, same) = shapes_view(&w, 3, 50.0).unwrap();
-    assert_eq!(piles, same);
-    for (p, q) in view.data.chunks(3).zip(layer.rgba.chunks(4)) {
+    let (layer, mixes, anchors) = shapes_layer(&w, 50.0, 12).unwrap();
+    let view = shapes_view(&w, 50.0, 12).unwrap();
+    assert_eq!(mixes, view.mixes);
+    assert_eq!(anchors, view.anchors);
+    for (p, q) in view.picture.data.chunks(3).zip(layer.rgba.chunks(4)) {
         assert_eq!(&q[..3], p);
     }
 }
 
 #[test]
-fn test_shapes_steps_fill_the_canvas_in_paint_order() {
-    // every step paints all the pixels of the step before, and the lights step covers the canvas
+fn test_shapes_fill_the_picture_with_the_mixes() {
+    // every pixel is one of the mixes, every mix is used, and Mixes caps their count
     let w = work();
-    let steps: Vec<_> = (0..4).map(|s| shapes_view(&w, s, 50.0).unwrap()).collect();
-    let white = |img: &atelier_core::img::Rgb| {
-        img.data
+    for k in [4, 12, 24] {
+        let v = shapes_view(&w, 50.0, k).unwrap();
+        assert!(!v.mixes.is_empty() && v.mixes.len() <= k as usize);
+        let used: std::collections::BTreeSet<[u8; 3]> = v
+            .picture
+            .data
             .chunks(3)
-            .map(|p| p == [255, 255, 255])
-            .collect::<Vec<_>>()
-    };
-    for pair in steps.windows(2) {
-        let (before, after) = (white(&pair[0].0), white(&pair[1].0));
-        assert!(before.iter().zip(&after).all(|(&b, &a)| b || !a));
+            .map(|p| [p[0], p[1], p[2]])
+            .collect();
+        let mixes: std::collections::BTreeSet<[u8; 3]> = v.mixes.iter().copied().collect();
+        assert_eq!(used, mixes);
     }
-    assert!(!white(&steps[2].0).iter().any(|&b| b));
-    // a step names the piles it mixes; a step may have none
-    assert!(steps[..3].iter().any(|(_, piles)| !piles.is_empty()));
-    assert!(shapes_view(&w, 4, 50.0).is_err());
+    assert!(shapes_view(&w, 50.0, 3).is_err());
+    assert!(shapes_view(&w, 50.0, 25).is_err());
 }
 
 #[test]
@@ -151,8 +151,8 @@ fn malformed_image_bad_input_everywhere() {
     for w in [&short, &gray, &empty] {
         assert!(matches!(values_view(w, 0, 50.0), Err(Error::BadInput(_))));
         assert!(matches!(values_layer(w, 0, 50.0), Err(Error::BadInput(_))));
-        assert!(matches!(shapes_layer(w, 0, 50.0), Err(Error::BadInput(_))));
+        assert!(matches!(shapes_layer(w, 50.0, 12), Err(Error::BadInput(_))));
         assert!(matches!(grid_layer(w, 6000), Err(Error::BadInput(_))));
-        assert!(matches!(shapes_view(w, 0, 50.0), Err(Error::BadInput(_))));
+        assert!(matches!(shapes_view(w, 50.0, 12), Err(Error::BadInput(_))));
     }
 }

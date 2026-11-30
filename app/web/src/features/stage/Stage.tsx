@@ -1,11 +1,13 @@
 // The stage: the bare photo with one see-through canvas for the base and Grid, in a
-// zoomable and movable frame, and the Grid labels over it (`GridLabels.tsx`). With no photo it is a
-// drop zone.
+// zoomable and movable frame, and the Grid labels and the Shapes numbers over it (`GridLabels.tsx`,
+// `ShapeNumbers.tsx`). With no photo it is a drop zone.
 import { Button } from "@heroui/react";
 import { useEffect, useRef, useState } from "react";
 import { type Layers, STAGE_IDS } from "@/features/tools/settings";
 import { useFileDrop } from "@/ui/useFileDrop";
 import GridLabels from "./GridLabels";
+import type { NumbersIn } from "./numberPlace";
+import ShapeNumbers from "./ShapeNumbers";
 import { downscale, smoothTarget } from "./smooth";
 import type { useViewport } from "./useViewport";
 
@@ -18,6 +20,8 @@ type Props = {
 	viewport: ReturnType<typeof useViewport>;
 	/** The squares across the width in thousandths when the Grid is on (its labels show), else null. */
 	gridMilli: number | null;
+	/** The Shapes numbers (anchors in the base picture of size `work`) when they show, else null. */
+	numbers: NumbersIn | null;
 	onOpen: () => void;
 	onFiles: (files: File[]) => void;
 };
@@ -118,6 +122,7 @@ export default function Stage({
 	hold,
 	viewport,
 	gridMilli,
+	numbers,
 	onOpen,
 	onFiles,
 }: Props) {
@@ -190,6 +195,15 @@ export default function Stage({
 						</Button>
 					</div>
 				</div>
+			)}
+			{photo && numbers && !hold && (
+				<ShapeNumbers
+					anchors={numbers.anchors}
+					work={numbers.work}
+					photo={photo}
+					view={v}
+					room={viewport.room}
+				/>
 			)}
 			{photo && gridMilli !== null && !hold && (
 				<GridLabels

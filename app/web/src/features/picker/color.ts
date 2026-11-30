@@ -1,5 +1,6 @@
 // Color text helpers: CSS and hex strings, the ink (black or white) that reads on a color, and the
 // Munsell value of a color. One home for the legend and the picker.
+import { hex as bytesHex } from "../../lib/bytes.ts";
 import { labOfRgb, type Rgb } from "./spectral.ts";
 
 /** The CIE L* of each Munsell value V0 to V10. */
@@ -14,8 +15,7 @@ const INK_LIMIT = 140;
 export const css = (t: readonly number[]) => `rgb(${t[0]}, ${t[1]}, ${t[2]})`;
 
 /** `#rrggbb`. */
-export const hex = (t: readonly number[]) =>
-	`#${t.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+export const hex = (t: readonly number[]) => `#${bytesHex(t)}`;
 
 /** Black or white, whichever reads on this color. */
 export const ink = (t: readonly number[]): "#000" | "#fff" =>

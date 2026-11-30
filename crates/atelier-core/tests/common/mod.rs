@@ -38,16 +38,6 @@ pub fn work() -> Rgb {
     prepare_work(&decode_png(FIXTURE), LONG).expect("prepare the fixture")
 }
 
-/// The color bytes of a layer, without its alpha.
-pub fn rgb_of(layer: &atelier_core::render::Layer) -> Rgb {
-    let data = layer
-        .rgba
-        .chunks_exact(4)
-        .flat_map(|p| [p[0], p[1], p[2]])
-        .collect();
-    Rgb::from_vec(layer.width, layer.height, 3, data)
-}
-
 /// A made-up picture with a pattern, so the filters have edges to find.
 pub fn pattern(w: usize, h: usize, channels: usize) -> Rgb {
     let data = (0..w * h * channels)
@@ -66,17 +56,6 @@ pub fn gray(w: usize, h: usize, f: impl Fn(usize, usize) -> u8) -> Rgb {
         }
     }
     Rgb::from_vec(w, h, 3, data)
-}
-
-/// An sRGB byte as linear light, 0.0 to 1.0. Written out on purpose: the tests that use it are
-/// oracles that must not call the core's `srgb` module.
-pub fn srgb_to_linear(v: u8) -> f64 {
-    let c = f64::from(v) / 255.0;
-    if c <= 0.04045 {
-        c / 12.92
-    } else {
-        ((c + 0.055) / 1.055).powf(2.4)
-    }
 }
 
 /// A 3 channel PNG as pixels.

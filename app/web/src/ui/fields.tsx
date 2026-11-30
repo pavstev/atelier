@@ -44,6 +44,26 @@ export function Toggle(p: {
 	);
 }
 
+/** A card row: a visible label on the left and its switch on the right. */
+export function ToggleRow(p: {
+	label: string;
+	on: boolean;
+	onChange: (v: boolean) => void;
+	testid: string;
+}) {
+	return (
+		<div className="flex min-h-(--icon-btn-bar) items-center justify-between gap-2">
+			<span className="text-xs text-muted">{p.label}</span>
+			<Toggle
+				testid={p.testid}
+				label={p.label}
+				on={p.on}
+				onChange={p.onChange}
+			/>
+		</div>
+	);
+}
+
 /** A row of buttons for 2 to 4 short options: one is always picked. `bare` drops the visible
  * label (the card's main choice, full width). */
 export function Segment({

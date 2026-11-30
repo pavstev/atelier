@@ -76,9 +76,10 @@ The bar is fixed at the bottom center of the stage.
 ### The legend
 
 With Values or Shapes as the base, a glass column of swatches sits along the right edge of the
-stage. It is the same in the browser and in the Mac app, and it has no button. It shows
-one swatch per tone or pile with its Munsell value. Pressing a swatch holds that color in the
-color picker card, and the column needs no pop-up open.
+stage. It is the same in the browser and in the Mac app, and it has no button. With Values it
+shows one swatch per tone with its Munsell value. With Shapes it shows one swatch per paint mix
+with its number, 1 to M, darkest first. The same numbers sit on the shapes. Pressing a swatch
+holds that color in the color picker card, and the column needs no pop-up open.
 
 ### Add photo on the stage
 
@@ -118,8 +119,21 @@ strength; Grid has an on/off switch and an opacity.
     The tones are gray. Gray is the photo as a plain gray picture, with no steps, so Detail does
     nothing for it. The [legend](#the-legend) shows the Munsell value of each tone, V1
     (dark) to V9 (light). Press a swatch to hold that color in the paint mix card (see the color
-    picker in the bottom bar).  - **Shapes:** Paint step and Detail. Paint step is the paint order: Shadows, Halftones, Lights,
-    Accents (a row of four buttons). The legend lists the piles of paint to mix in that step.
+    picker in the bottom bar).
+  - **Shapes:** flat shapes that fill the whole picture, each in one of a few shared paint
+    mixes, like paint by numbers. There are no paint steps. The card has, in order:
+    - **Detail**, a knob from 0 to 100 (starts at 50). More detail gives more and smaller shapes.
+    - **Mixes**, a knob from 4 to 24 whole mixes (starts at 12). It is how many paint mixes the
+      picture uses. The [legend](#the-legend) lists them, numbered 1 to M, darkest first.
+    - **Numbers**, a switch, on at the start. It shows the number of its mix on each shape. It
+      only hides or shows the numbers, so the picture is not drawn again.
+    - **A fact line**, for example "48 shapes, 12 mixes", once the picture is drawn.
+  - **The numbers.** An overlay in the stage, placed like the Grid labels: one number per shape,
+    in the middle of its free space. It follows zoom and pan, takes no clicks (the color picker and
+    the pan still work) and is not in an exported picture. The text is light with a thin dark edge,
+    so it reads on any color. A number hides when its shape is too small on screen for it (the free
+    radius is under 60 % of the text height), and comes back when you zoom in. It shows only for
+    the Shapes base. It hides while See photo is held.
 - **Grid:** squares by cm. The card has the On switch (in the head), Opacity, the **step in
   cm** and the [paper block](#the-paper-in-the-grid-card). The step is a knob over 1, 2, 3, 4, 5,
   6, 8 and 10 cm (starts at 5). Each square is that many cm on

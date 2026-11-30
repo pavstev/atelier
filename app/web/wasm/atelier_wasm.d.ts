@@ -26,14 +26,16 @@ export class Photo {
      */
     constructor(rgba: Uint8Array | number[], width: number, height: number);
     /**
-     * The Shapes layer: flat shapes in a paint order, opaque. `step` is 0 to 3 (Shadows,
-     * Halftones, Lights, Accents); each step adds to the ones before. After the layer come one
-     * byte with the pile count and 3 bytes (RGB) per pile to mix in that step, darkest first.
+     * The Shapes layer: flat shapes, each in one of at most `mixes` (4 to 24) mixes of paint,
+     * opaque. After the layer come one byte with the mix count and 3 bytes (RGB) per mix,
+     * darkest first; then the anchor count (u32 little endian) and 7 bytes per shape: `x`, `y`
+     * and `r` (u16 little endian, px of the work picture) and the mix (u8, its index in the
+     * mixes), the place of its number.
      *
      * # Errors
      * A number out of range.
      */
-    shapes(long: number, step: number, detail: number): Uint8Array;
+    shapes(long: number, detail: number, mixes: number): Uint8Array;
     /**
      * The Values layer: the photo in a few gray tones, opaque. `preset` is 0 to 4 (Notan, Three,
      * Five, Families, Gray). After the layer come one byte with the tone count and 3 bytes (RGB)

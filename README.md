@@ -44,7 +44,7 @@ Then open http://localhost:5173/. More commands: [CONTRIBUTING.md](CONTRIBUTING.
 | | |
 |---|---|
 | 🌗 **Values** | The photo in 2 to 5 flat tones, each named as a Munsell value (V1 dark to V9 light). Five presets: Notan, Three, Five, Families and Gray (a plain gray picture). Press a tone to get the paint mix for it. |
-| 🎨 **Shapes** | The photo cut into the shapes you paint, in the order you paint them: shadows, halftones, lights, accents. Each step lists the piles of paint to mix. |
+| 🎨 **Shapes** | The photo cut into flat shapes you paint one by one, each in one of a few paint mixes. The mixes are numbered on the shapes, like paint by numbers. |
 | 📐 **Grid** | Squares of a whole number of cm on your paper, to copy proportions, with letters and numbers on the edges. A light line with a thin dark edge stays visible on any part of the photo. |
 | 🗂️ **Your photo list** | Every photo you add stays in the list, with its own zoom. Newest first, with search. |
 | 🔒 **Private by design** | The photo is decoded and drawn on your device. No upload, no analytics, no account. |

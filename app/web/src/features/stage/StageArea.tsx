@@ -21,6 +21,7 @@ import {
 import { ICON_BUTTON, IconButton, Tip } from "@/ui/icons";
 import EdgeHandle from "./EdgeHandle";
 import LegendStrip from "./LegendStrip";
+import type { NumbersIn } from "./numberPlace";
 import ResizeHandle from "./ResizeHandle";
 import Stage from "./Stage";
 import StageBar from "./StageBar";
@@ -46,6 +47,10 @@ export default function StageArea(p: {
 	onLook: SetLook;
 	/** The legend of Values or Shapes, shown in the column at the right edge of the stage. */
 	legend?: ReactNode;
+	/** The Shapes numbers over the stage when they show, else null. */
+	numbers: NumbersIn | null;
+	/** The shapes and mixes of the drawn Shapes picture, for the fact line of its card, or null. */
+	shapeFacts: { shapes: number; mixes: number } | null;
 	layout: Layout;
 	onLayout: SetLayout;
 	facts: Facts;
@@ -141,6 +146,7 @@ export default function StageArea(p: {
 					hold={hold}
 					viewport={viewport}
 					gridMilli={gridMilli}
+					numbers={p.numbers}
 					onOpen={p.onOpen}
 					onFiles={p.onFiles}
 				/>
@@ -191,6 +197,7 @@ export default function StageArea(p: {
 						look={look}
 						onLook={p.onLook}
 						size={p.size}
+						shapeFacts={p.shapeFacts}
 						picking={picking}
 						picked={p.picked}
 						onPicking={(on) => {

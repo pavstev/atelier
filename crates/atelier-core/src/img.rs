@@ -80,6 +80,20 @@ pub(crate) fn size_factor(w: usize, h: usize) -> f32 {
     (w.max(h) as f32 / 1024.0).max(1.0)
 }
 
+/// Every pair of 4-neighbor pixels of a `w` by `h` image once: each pixel with its right and its
+/// lower neighbor, row by row.
+pub(crate) fn right_down(w: usize, h: usize) -> impl Iterator<Item = (usize, usize)> {
+    (0..w * h).flat_map(move |i| {
+        let (x, y) = (i % w, i / w);
+        [
+            (x + 1 < w).then(|| (i, i + 1)),
+            (y + 1 < h).then(|| (i, i + w)),
+        ]
+        .into_iter()
+        .flatten()
+    })
+}
+
 /// The up, left, right and down neighbors of pixel `i` that lie in a `w` by `h` image.
 pub(crate) fn neighbors4(i: usize, w: usize, h: usize) -> [Option<usize>; 4] {
     let (x, y) = (i % w, i / w);

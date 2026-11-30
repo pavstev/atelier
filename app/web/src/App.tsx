@@ -68,7 +68,12 @@ export default function App() {
 		? shownWidthCm(size.choice, size.whole.width, size.whole.height)
 		: null;
 	const calls = useMemo(() => callsOf(look, widthCm), [look, widthCm]);
-	const { pictures, tones } = useLayers(framed, calls, ph.bump, ph.layerFailed);
+	const { pictures, tones, anchors } = useLayers(
+		framed,
+		calls,
+		ph.bump,
+		ph.layerFailed,
+	);
 
 	const shown = {} as Layers;
 	for (const id of STAGE_IDS) {
@@ -83,6 +88,21 @@ export default function App() {
 		(look.base.kind === "values" || look.base.kind === "shapes") &&
 		tones !== null &&
 		tones.length > 0;
+	// the Shapes numbers: shown with the switch on, once the picture and its anchors are drawn
+	const baseImage = pictures.base;
+	const drawnShapes =
+		framed !== null &&
+		look.base.kind === "shapes" &&
+		anchors !== null &&
+		baseImage !== null;
+	const numbers =
+		drawnShapes && look.shapes.numbers
+			? { anchors, work: { width: baseImage.width, height: baseImage.height } }
+			: null;
+	const shapeFacts =
+		drawnShapes && tones !== null
+			? { shapes: anchors.length, mixes: tones.length }
+			: null;
 	const openPicker = () => input.current?.click();
 
 	return (
@@ -151,11 +171,14 @@ export default function App() {
 					toned && tones ? (
 						<Legend
 							tones={tones}
-							label={look.base.kind === "values" ? "Value legend" : "Mix piles"}
+							label={look.base.kind === "values" ? "Value legend" : "Mixes"}
+							numbered={look.base.kind === "shapes"}
 							onPick={setPicked}
 						/>
 					) : undefined
 				}
+				numbers={numbers}
+				shapeFacts={shapeFacts}
 				layout={layout}
 				onLayout={setLayout}
 				facts={{

@@ -1,88 +1,92 @@
-//! Shapes: the photo cut into a nested hierarchy of paintable shapes (big, medium, small).
+//! Shapes: the photo cut into flat shapes to paint, each in one of a few mixes of paint.
 //!
-//! [`steps_view`] is the entry of the Shapes layer (a paint order, step by step). [`decompose`] is
-//! the engine under it. The steps of the cut, in order:
+//! [`view`] is the entry of the Shapes layer. The steps of the cut, in order:
 //!
 //! 1. sRGB to `OKLab`, at the size of the work picture.
 //! 2. A rolling guidance filter (4 passes, a guided filter with box sums from an integral image)
-//!    removes texture and keeps big edges. The `guide` knob blends the lightness guide with the
-//!    color guide.
-//! 3. SNIC superpixels on the filtered image, seeds on a fixed grid, ties broken by pixel index.
-//! 4. A region adjacency graph and a greedy merge. The cost is a Ward distance in `OKLab` (L weighs
-//!    more than a and b), plus the contrast along the shared boundary, plus a small size term.
-//!    Ties break by (cost, id). Every merge is recorded in one tree.
-//! 5. One merge process runs from fine to coarse. It stops at the small, then the medium, then the
-//!    big count. Each stop absorbs the regions below the area floor into their cheapest neighbor
-//!    and takes a snapshot. A snapshot is a coarsening of the one before, so the levels nest.
-//! 6. The `smooth` knob snaps and then rounds the borders. The seeds are a grid, so on a flat
-//!    gradient a border follows the grid in steps of one seed distance. First every pixel on a
-//!    small border takes, among its own shape and the shapes of its 4 neighbors, the one whose
-//!    mean color in the filtered image is nearest, for as many passes as a seed step is wide. A
-//!    border moves to the line where the two means are equally near: straight on a gradient, on
-//!    the edge where there is one. The medium and big labels follow from the small ones. Then a
-//!    mode filter with a radius that grows with the knob (12 px per step at 1024 px, twice that
-//!    where the picture is flat) rounds the big labels, the medium ones within them and the small
-//!    ones within those, so the levels still nest.
-//! 7. Per shape: the mean `OKLab` color of the original pixels.
-//!
-//! [`steps_view`] then reads the medium and small levels only. The big level stays because the
-//! rounding of step 6 uses it: a medium border is rounded inside its big shape.
+//!    removes texture and keeps big edges. The lightness guide is blended with the color guide.
+//! 3. An importance map (see [`importance`]): the subject keeps smaller shapes, the ground gets
+//!    bigger ones.
+//! 4. SNIC superpixels on the filtered image, seeds on a fixed grid, ties broken by pixel index.
+//! 5. A region adjacency graph and a greedy merge. The cost is a Ward distance in `OKLab` (L weighs
+//!    more than a and b), plus the contrast along the shared border, plus a small size term, all
+//!    times the importance. Ties break by (cost, id). It stops at `CUT_OVER` times the shape count
+//!    of the Detail knob, so the mixes below can still join shapes.
+//! 6. The borders snap to the picture (see `snap_labels`): a border moves to the line where the
+//!    two mean colors are equally near, straight on a gradient, on the edge where there is one.
+//! 7. The mixes (see [`palette`]): k-means in `OKLab` on the superpixel means. Each shape takes
+//!    its nearest mix.
+//! 8. The cleanup (see [`regions`]): neighbors of one mix join; a shape under its floor, or a thin
+//!    step between two neighbors (a halo), joins its nearest neighbor. A small or thin shape
+//!    darker or lighter than all its neighbors (a nostril, an eyelid line) stays.
+//! 9. The borders are simplified as shared lines (see [`borders`]), so there is no gap and no
+//!    overlap, and the corners stay.
+//! 10. Each shape is painted in its mix, the mean color of the pixels of that mix. Each shape gets
+//!     one anchor for its number (see [`anchors`]).
 //!
 //! Same input, same bytes: no randomness, no hash map order, floats only through plain `f32` and
 //! `f64` arithmetic and `libm`.
+
+mod anchors;
+mod borders;
+mod importance;
+mod palette;
+mod regions;
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BinaryHeap};
 
 use crate::error::{Error, Result, unit};
-use crate::filters::{GuideStats, box_mean, guided, guided_with, mode_filter};
-use crate::img::{Rgb, neighbors4};
+use crate::filters::{GuideStats, box_mean, guided, guided_with};
+use crate::img::{Rgb, neighbors4, right_down};
 use crate::oklab::{self, Ok3};
 
-/// Index of the big level in [`Shapes::levels`].
-pub const BIG: usize = 0;
-/// Index of the medium level in [`Shapes::levels`].
-pub const MID: usize = 1;
-/// Index of the small level in [`Shapes::levels`].
-pub const SMALL: usize = 2;
+pub use anchors::Anchor;
 
 /// Marks "no label" and "no parent".
 const NONE: u32 = u32::MAX;
 
-/// The knobs of the decomposition.
+/// The fewest mixes [`view`] takes.
+pub const MIXES_MIN: u8 = 4;
+/// The most mixes [`view`] takes.
+pub const MIXES_MAX: u8 = 24;
+
+/// The shape count at Detail 0...
+const COUNT_MIN: f32 = 20.0;
+/// ...times this at Detail 100 (about 150 shapes); about 55 at Detail 50.
+const COUNT_SPAN: f32 = 7.5;
+/// The merge stops at this many times the shape count, so the mixes can still join shapes.
+const CUT_OVER: f32 = 2.0;
+/// The smallest shape at Detail 50, in percent of the picture: about 1 cm across on a 30 by 40 cm
+/// canvas. It is 4 times this at Detail 0 (about 2 cm) and a quarter at Detail 100 (about 5 mm).
+const FLOOR_PCT: f32 = 0.083;
+
+/// The knobs of the cut.
 #[derive(Clone, Debug, PartialEq)]
-pub struct ShapesOpts {
+struct ShapesOpts {
     /// Passes of the rolling guidance filter.
-    pub rgf_iters: usize,
+    rgf_iters: usize,
     /// Box radius of the guided filter in pixels at a long side of 1024. It scales with the long side.
-    pub rgf_radius: f32,
+    rgf_radius: f32,
     /// Range sigma of the guided filter on L. The guided filter uses sigma squared as its eps.
-    pub rgf_sigma: f32,
+    rgf_sigma: f32,
     /// About how many superpixel seeds, on a fixed grid.
-    pub seeds: usize,
+    seeds: usize,
     /// SNIC compactness: the `OKLab` distance that counts as much as one grid step.
-    pub compactness: f32,
+    compactness: f32,
     /// Weights of L, a and b in the Ward distance and in the boundary contrast.
-    pub weights: [f32; 3],
+    weights: [f32; 3],
     /// Weight of the summed boundary contrast in the merge cost.
-    pub edge_weight: f32,
+    edge_weight: f32,
     /// Weight of the square root of the smaller area in the merge cost.
-    pub size_weight: f32,
+    size_weight: f32,
     /// A merge whose Ward plus edge cost is at most this is free: it happens even at the count.
-    pub free_cost: f32,
-    /// Shape counts for big, medium and small. They are upper bounds, see `free_cost`.
-    pub counts: [usize; 3],
-    /// Area floors in percent of the image for big, medium and small.
-    pub floors_pct: [f32; 3],
-    /// Steps of the mode filter that rounds the label boundaries. Each step is `smooth_px` of radius at
-    /// a long side of 1024, scaled with the long side. 0 turns it off, and the snap of the borders
-    /// to the picture with it.
-    pub smooth: usize,
-    /// Radius of one `smooth` step in pixels at a long side of 1024.
-    pub smooth_px: f32,
+    free_cost: f32,
     /// Weight of the color guide against the lightness guide in the rolling guidance filter,
     /// 0 to 1.
-    pub guide: f32,
+    guide: f32,
+    /// The merge cost is times the importance to this power.
+    imp_pow: f32,
 }
 
 impl Default for ShapesOpts {
@@ -91,405 +95,121 @@ impl Default for ShapesOpts {
             rgf_iters: 4,
             rgf_radius: 4.0,
             rgf_sigma: 0.07,
-            seeds: 2500,
+            seeds: 6000,
             compactness: 0.1,
             weights: [1.75, 0.75, 0.75],
             edge_weight: 1.0,
             size_weight: 0.01,
             free_cost: 0.25,
-            counts: [7, 20, 60],
-            floors_pct: [1.5, 0.3, 0.05],
-            smooth: 0,
-            smooth_px: SMOOTH_PX,
-            guide: 0.0,
+            guide: 0.5,
+            imp_pow: 2.0,
         }
     }
 }
 
-/// One paintable shape.
+/// The Shapes view: the picture, the mixes (sRGB bytes, darkest first) and one anchor per shape.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Shape {
-    /// Pixels in the shape.
-    pub area: u32,
-    /// Mean `OKLab` color of the original pixels.
-    pub color: [f32; 3],
-    /// That color as sRGB bytes.
-    pub rgb: [u8; 3],
+pub struct Painted {
+    /// Every pixel in the color of its mix.
+    pub picture: Rgb,
+    /// The mixes, darkest first.
+    pub mixes: Vec<[u8; 3]>,
+    /// One anchor per shape: where its number goes and which mix it is.
+    pub anchors: Vec<Anchor>,
 }
 
-/// One level of the hierarchy.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Level {
-    /// Shape index of every pixel, row by row.
-    pub labels: Vec<u32>,
-    /// The shapes.
-    pub shapes: Vec<Shape>,
+/// The shape count of the Detail knob (0 to 1): about 20 at 0, 55 at a half, 150 at 1.
+fn shape_count(detail: f32) -> usize {
+    (COUNT_MIN * libm::powf(COUNT_SPAN, detail)).round() as usize
 }
 
-/// The result: three nested levels on the working size.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Shapes {
-    /// Width of the working copy.
-    pub width: usize,
-    /// Height of the working copy.
-    pub height: usize,
-    /// Big, medium and small, see [`BIG`], [`MID`] and [`SMALL`].
-    pub levels: [Level; 3],
+/// The smallest shape of the Detail knob (0 to 1), in pixels of a `w` by `h` picture.
+fn floor_px(detail: f32, w: usize, h: usize) -> f32 {
+    FLOOR_PCT / 100.0 * libm::powf(4.0, 1.0 - 2.0 * detail) * (w * h) as f32
 }
 
-/// The last paint order step of [`steps_view`].
-pub const STEP_MAX: u8 = 3;
-
-/// A small shape is an accent when its mean lifted L* is this far from the block-in shape it lies
-/// in, darker in the shadow family or lighter among the lights.
-const ACCENT_L: f32 = 10.0;
-/// ...and it covers at most this share of the picture...
-const ACCENT_SHARE: f32 = 0.02;
-/// ...and at least this share (about 80 px at 1024 px), so a lone pixel is not an accent.
-const ACCENT_MIN_SHARE: f32 = 0.0001;
-/// The paint steps cut finer than the other Shapes views: this many superpixel seeds (about 9 px
-/// apart at 1024 px)...
-const STEPS_SEEDS: usize = 9000;
-/// ...these shape counts for big, medium and small at the middle of the Detail knob...
-const STEPS_COUNTS: [usize; 3] = [12, 60, 400];
-/// ...these area floors in percent (the smallest shape is about 30 px at 1024 px)...
-const STEPS_FLOORS_PCT: [f32; 3] = [1.0, 0.1, 0.004];
-/// ...and a border rounding of this radius in pixels at 1024 px, so an eye, a nostril or a
-/// highlight keeps its own shape.
-const STEPS_SMOOTH_PX: f32 = 2.0;
-/// A cell painted in the underpaint of an accent: it names no pile of the legend.
-const NO_PILE: usize = usize::MAX;
-/// The legend lists at most this many piles per step, the ones that cover the most.
-const LEGEND_MAX: usize = 8;
-/// Two shapes of one step share a pile of mixed paint when their mean colors are this close: the
-/// `OKLab` distance with the lightness counted twice, so a pile stays within a third of a value.
-const PILE_DIST: f32 = 0.06;
-/// A color family mixes at most this many piles in a step (Gurney mixes a string of 4 to 5 value
-/// piles; the mind holds about 4 at once)...
-const PILES_MAX: usize = 4;
-/// ...unless that needs a pile distance over this, about three quarters of a value.
-const PILE_DIST_MAX: f32 = 0.15;
-/// Two colors are one color family (skin, foliage, sky, the grays) when their hue and chroma, the
-/// a and b of `OKLab`, are this close. A pile never mixes two families, so skin never takes the
-/// pile of a gray wall.
-const FAMILY_AB: f32 = 0.035;
-/// The weight of the color guide against the lightness guide in the paint steps, at half.
-const SHAPES_GUIDE: f32 = 0.5;
-/// The bare canvas, where nothing is painted yet.
-const CANVAS: [u8; 3] = [255, 255, 255];
-
-/// The Shapes view as a paint order: the photo cut fine (see `STEPS_SEEDS`) and laid on a white
-/// canvas, the shadow family first and the lights last. `step` 0 paints the shadow family; 1 adds
-/// the halftones; 2 adds the lights; 3 adds the accents, small shapes far in value from the
-/// medium shape that holds them (the darkest darks and the brightest lights, painted last; before
-/// that they show the underpaint). The families are those of the Values view (see
-/// [`crate::values::families`]). Each shape is painted in its own mean color. In each step,
-/// shapes of near the same color share one pile of mixed paint. It returns the picture and the
-/// piles mixed in `step`, darkest first, as sRGB bytes.
+/// The Shapes view: the photo cut into about [`shape_count`] flat shapes, each painted in one of
+/// at most `mixes` mixes of paint, the whole picture filled. `detail` is 0 to 1.
 ///
 /// # Errors
-/// [`BadInput`](crate::error::Error::BadInput) for a `step` over [`STEP_MAX`], or a `detail`
-/// outside 0 to 1. `work` is a checked RGB picture.
-pub fn steps_view(work: &Rgb, step: u8, detail: f32) -> Result<(Rgb, Vec<[u8; 3]>)> {
-    if step > STEP_MAX {
-        return Err(Error::bad("shapes step must be 0 to 3"));
-    }
+/// [`BadInput`](crate::error::Error::BadInput) for a `detail` outside 0 to 1 or `mixes` outside
+/// [`MIXES_MIN`] to [`MIXES_MAX`]. `work` is a checked RGB picture.
+pub fn view(work: &Rgb, detail: f32, mixes: u8) -> Result<Painted> {
     unit(detail, "shapes detail must be 0 to 1")?;
-    let families = crate::values::families(work);
-    // the Detail knob scales the counts from a quarter to four times
-    let scale = libm::powf(4.0, 2.0 * detail - 1.0);
-    let shapes = cut_steps(work, scale);
-    let plan = plan_steps(&shapes, &families);
-    let cells = step_cells(&shapes, &plan, step);
-    Ok(finish_steps(&cells, &plan.piles, step, work))
-}
-
-/// The cut of the paint steps (see `STEPS_SEEDS`), with the shape counts times `scale`.
-fn cut_steps(work: &Rgb, scale: f32) -> Shapes {
-    let opts = ShapesOpts {
-        seeds: STEPS_SEEDS,
-        counts: STEPS_COUNTS.map(|c| ((c as f32 * scale).round() as usize).max(1)),
-        floors_pct: STEPS_FLOORS_PCT,
-        smooth: 1,
-        smooth_px: STEPS_SMOOTH_PX,
-        guide: SHAPES_GUIDE,
-        ..ShapesOpts::default()
-    };
-    decompose(work, &opts)
-}
-
-/// The mean of `l` over each shape of a level.
-fn mean_per_shape(lv: &Level, l: &[f32]) -> Vec<f32> {
-    let mut sum = vec![0f64; lv.shapes.len()];
-    for (&s, &v) in lv.labels.iter().zip(l) {
-        sum[s as usize] += f64::from(v);
+    if !(MIXES_MIN..=MIXES_MAX).contains(&mixes) {
+        return Err(Error::bad(format!(
+            "shapes mixes must be {MIXES_MIN} to {MIXES_MAX}"
+        )));
     }
-    sum.iter()
-        .zip(&lv.shapes)
-        .map(|(&t, s)| (t / f64::from(s.area.max(1))) as f32)
-        .collect()
-}
-
-/// The paint order of one cut, on its small level: the step and pile of every shape, and the
-/// piles of each step.
-struct StepPlan {
-    /// The step of every small shape: 0 to 2 by its value family, 3 for an accent.
-    step: Vec<u8>,
-    /// The pile of every small shape, in the piles of its step.
-    pile: Vec<usize>,
-    /// The medium shape that holds each small shape.
-    owner: Vec<u32>,
-    /// The step of every medium shape: an accent is underpainted in its owner's color and step.
-    under: Vec<u8>,
-    /// The piles of each step, steps 0 to 3.
-    piles: Vec<Vec<Ok3>>,
-}
-
-/// Plans the paint order of [`steps_view`]. Every shape of the small level is painted in the
-/// step of its value family, or last as an accent when it is far in value from the medium shape
-/// that holds it.
-fn plan_steps(s: &Shapes, f: &crate::values::Families) -> StepPlan {
-    let (mid, small) = (&s.levels[MID], &s.levels[SMALL]);
-    let family_step = |l: f32| {
-        if l < f.brk {
-            0
-        } else if l < f.half {
-            1
-        } else {
-            2
-        }
-    };
-    let small_l = mean_per_shape(small, &f.lifted);
-    let mid_l = mean_per_shape(mid, &f.lifted);
-    let mut owner = vec![0u32; small.shapes.len()];
-    for (&a, &b) in small.labels.iter().zip(&mid.labels) {
-        owner[a as usize] = b;
-    }
-    let total = small.labels.len() as f32;
-    let step: Vec<u8> = small
-        .shapes
-        .iter()
-        .enumerate()
-        .map(|(i, sh)| {
-            let d = small_l[i] - mid_l[owner[i] as usize];
-            let share = sh.area as f32 / total;
-            let accent = (ACCENT_MIN_SHARE..=ACCENT_SHARE).contains(&share)
-                && ((d <= -ACCENT_L && small_l[i] < f.brk)
-                    || (d >= ACCENT_L && small_l[i] >= f.half));
-            if accent {
-                STEP_MAX
-            } else {
-                family_step(small_l[i])
-            }
-        })
-        .collect();
-    let under = mid_l.iter().map(|&l| family_step(l)).collect();
-    let mut pile = vec![0usize; small.shapes.len()];
-    let mut all = Vec::with_capacity(usize::from(STEP_MAX) + 1);
-    for k in 0..=STEP_MAX {
-        let ids: Vec<usize> = (0..small.shapes.len()).filter(|&i| step[i] == k).collect();
-        let colors: Vec<Ok3> = ids.iter().map(|&i| small.shapes[i].color).collect();
-        let areas: Vec<u32> = ids.iter().map(|&i| small.shapes[i].area).collect();
-        let (of, piles) = piles(&colors, &areas);
-        for (&i, &p) in ids.iter().zip(&of) {
-            pile[i] = p;
-        }
-        all.push(piles);
-    }
-    StepPlan {
-        step,
-        pile,
-        owner,
-        under,
-        piles: all,
-    }
-}
-
-/// One painted pixel: its step, its pile in that step (or `NO_PILE`) and its color.
-type Cell = Option<(u8, usize, [u8; 3])>;
-
-/// The cell of every pixel in the picture of `step`, or none for the bare canvas. Before the last
-/// step an accent shows the color of the medium shape that holds it.
-fn step_cells(s: &Shapes, plan: &StepPlan, step: u8) -> Vec<Cell> {
-    let (mid, small) = (&s.levels[MID], &s.levels[SMALL]);
-    small
-        .labels
-        .iter()
-        .map(|&a| {
-            let a = a as usize;
-            let k = plan.step[a];
-            if k <= step {
-                Some((k, plan.pile[a], small.shapes[a].rgb))
-            } else if k == STEP_MAX {
-                let m = plan.owner[a] as usize;
-                (plan.under[m] <= step).then(|| (plan.under[m], NO_PILE, mid.shapes[m].rgb))
-            } else {
-                None
-            }
-        })
-        .collect()
-}
-
-/// The picture of [`steps_view`] from its cells, and the piles mixed in `step`: the
-/// `LEGEND_MAX` that cover the most of the picture, darkest first, as sRGB bytes.
-fn finish_steps(cells: &[Cell], piles: &[Vec<Ok3>], step: u8, work: &Rgb) -> (Rgb, Vec<[u8; 3]>) {
-    let mut area = vec![0u32; piles[usize::from(step)].len()];
-    let data = cells
-        .iter()
-        .flat_map(|&c| match c {
-            Some((k, p, rgb)) => {
-                if k == step && p != NO_PILE {
-                    area[p] += 1;
-                }
-                rgb
-            }
-            None => CANVAS,
-        })
-        .collect();
-    let mut shown: Vec<usize> = (0..area.len()).filter(|&p| area[p] > 0).collect();
-    shown.sort_by_key(|&p| (Reverse(area[p]), p));
-    shown.truncate(LEGEND_MAX);
-    let mut mixed: Vec<Ok3> = shown.iter().map(|&p| piles[usize::from(step)][p]).collect();
-    mixed.sort_by(|a, b| a[0].total_cmp(&b[0]));
-    let mixed = mixed.into_iter().map(oklab::to_srgb).collect();
-    (Rgb::from_vec(work.width, work.height, 3, data), mixed)
-}
-
-/// The paint distance of two `OKLab` colors: lightness counts twice.
-fn pile_distance(a: Ok3, b: Ok3) -> f32 {
-    let [dl, da, db] = [0, 1, 2].map(|k| a[k] - b[k]);
-    ((2.0 * dl).powi(2) + da * da + db * db).sqrt()
-}
-
-/// Groups the colors of one color family into piles of mixed paint. The biggest area goes first; each color joins the
-/// first pile within the pile distance of the pile's area-weighted mean, or starts a new one.
-/// The distance starts at `PILE_DIST` and grows by a quarter while there are more than
-/// `PILES_MAX` piles, up to `PILE_DIST_MAX`. Gives the pile of each color and the pile colors.
-fn value_piles(colors: &[Ok3], areas: &[u32]) -> (Vec<usize>, Vec<Ok3>) {
-    let order = area_order(areas);
-    let mut dist = PILE_DIST;
-    loop {
-        let (of, means) = greedy_piles(colors, areas, &order, |m, c| pile_distance(m, c) <= dist);
-        if means.len() <= PILES_MAX || dist >= PILE_DIST_MAX {
-            return (of, means);
-        }
-        dist = (dist * 1.25).min(PILE_DIST_MAX);
-    }
-}
-
-/// The indices of `areas`, the biggest area first, ties by index.
-fn area_order(areas: &[u32]) -> Vec<usize> {
-    let mut order: Vec<usize> = (0..areas.len()).collect();
-    order.sort_by_key(|&i| (Reverse(areas[i]), i));
-    order
-}
-
-/// Greedy area-weighted clustering. The colors go in `order`; each joins the first pile whose
-/// area-weighted mean is `near` it, or starts a new pile. Gives the pile of each color and the
-/// mean of each pile.
-fn greedy_piles<const N: usize>(
-    colors: &[[f32; N]],
-    areas: &[u32],
-    order: &[usize],
-    near: impl Fn([f32; N], [f32; N]) -> bool,
-) -> (Vec<usize>, Vec<[f32; N]>) {
-    let mut of = vec![0usize; colors.len()];
-    let mut sums: Vec<([f64; N], f64)> = Vec::new();
-    let mean = |(s, n): &([f64; N], f64)| s.map(|v| (v / n) as f32);
-    for &i in order {
-        let c = colors[i];
-        let wgt = f64::from(areas[i].max(1));
-        let at = sums.iter().position(|p| near(mean(p), c));
-        let at = at.unwrap_or_else(|| {
-            sums.push(([0.0; N], 0.0));
-            sums.len() - 1
-        });
-        let (s, n) = &mut sums[at];
-        for k in 0..N {
-            s[k] += f64::from(c[k]) * wgt;
-        }
-        *n += wgt;
-        of[i] = at;
-    }
-    (of, sums.iter().map(mean).collect())
-}
-
-/// The distance of two colors in hue and chroma only: the a and b of `OKLab`.
-fn ab_distance(a: Ok3, b: Ok3) -> f32 {
-    (a[1] - b[1]).hypot(a[2] - b[2])
-}
-
-/// Groups colors into piles of mixed paint: first into color families (the biggest area first,
-/// each color joins the first family whose area-weighted mean a and b are within `FAMILY_AB`),
-/// then each family into value piles (see [`value_piles`]). Gives the pile of each color and the
-/// pile colors.
-fn piles(colors: &[Ok3], areas: &[u32]) -> (Vec<usize>, Vec<Ok3>) {
-    let order = area_order(areas);
-    let ab: Vec<[f32; 2]> = colors.iter().map(|c| [c[1], c[2]]).collect();
-    let (family, means) = greedy_piles(&ab, areas, &order, |m, c| {
-        ab_distance([0.0, m[0], m[1]], [0.0, c[0], c[1]]) <= FAMILY_AB
-    });
-    let mut of = vec![0usize; colors.len()];
-    let mut all = Vec::new();
-    for f in 0..means.len() {
-        let ids: Vec<usize> = (0..colors.len()).filter(|&i| family[i] == f).collect();
-        let fc: Vec<Ok3> = ids.iter().map(|&i| colors[i]).collect();
-        let fa: Vec<u32> = ids.iter().map(|&i| areas[i]).collect();
-        let (fo, fp) = value_piles(&fc, &fa);
-        for (&i, &p) in ids.iter().zip(&fo) {
-            of[i] = all.len() + p;
-        }
-        all.extend(fp);
-    }
-    (of, all)
-}
-
-/// Cuts an RGB image into the three nested levels.
-///
-/// # Panics
-/// When the image is not 3 channels or has no pixels.
-pub fn decompose(src: &Rgb, opts: &ShapesOpts) -> Shapes {
-    assert!(
-        src.channels == 3 && src.width > 0 && src.height > 0,
-        "shapes needs a non empty RGB image"
-    );
-    let work = src;
+    let opts = ShapesOpts::default();
     let (w, h) = (work.width, work.height);
+    let long = w.max(h) as f32 / 1024.0;
     let lab = oklab::image_to_oklab(work);
-    let radius = ((opts.rgf_radius * w.max(h) as f32 / 1024.0).round() as usize).max(1);
-    let filtered = rolling_guidance(&lab, w, h, radius, opts);
+    let radius = ((opts.rgf_radius * long).round() as usize).max(1);
+    let filtered = rolling_guidance(&lab, w, h, radius, &opts);
+    let imp = importance::map(&lab, w, h);
     let (sp, n_sp) = snic(&filtered, w, h, opts.seeds, opts.compactness);
-    let mut rag = Rag::new(&filtered, &sp, n_sp, w, opts);
+    let count = shape_count(detail);
+    let mut rag = Rag::new(&filtered, &imp, &sp, n_sp, w, &opts);
+    rag.run_until(((count as f32 * CUT_OVER).round() as usize).max(1));
+    let (labels, n) = rag.snapshot(&sp, n_sp);
+    let passes = seed_step(w, h, opts.seeds).round() as usize;
+    let labels = snap_labels(&labels, n, &filtered, w, h, opts.weights, passes);
 
-    let total = (w * h) as f32;
-    let mut snaps: [Option<(Vec<u32>, usize)>; 3] = [None, None, None];
-    for lvl in [SMALL, MID, BIG] {
-        rag.run_until(opts.counts[lvl]);
-        let floor = (opts.floors_pct[lvl] / 100.0 * total).ceil() as u32;
-        rag.absorb(floor);
-        snaps[lvl] = Some(rag.snapshot(&sp, n_sp));
+    // the mixes, from the superpixels weighted by area and importance
+    let sp_mean = label_means(&sp, n_sp, &lab);
+    let mut sp_weight = vec![0f32; n_sp];
+    for (&s, &v) in sp.iter().zip(&imp) {
+        sp_weight[s as usize] += v;
     }
-    let [Some(big), Some(mid), Some(small)] = snaps else {
-        unreachable!("all three levels are set above")
+    let pal = palette::mixes(&sp_mean, &sp_weight, usize::from(mixes));
+
+    let ctx = regions::Ctx {
+        lab: &lab,
+        imp: &imp,
+        w,
+        h,
+        floor: floor_px(detail, w, h),
+        count,
+        thin: regions::THIN_PX * long.max(1.0),
     };
-    let [big, mid, small] = if opts.smooth > 0 {
-        let r = smooth_radius(opts.smooth, opts.smooth_px, w.max(h));
-        let passes = seed_step(w, h, opts.seeds).round() as usize;
-        let snapped = snap_labels(&small.0, small.1, &filtered, w, h, opts.weights, passes);
-        let flat = flat_map(&filtered, w, h, WIDE * r, opts.weights);
-        smooth_levels(lift_levels([big, mid, small], snapped), w, h, r, &flat)
-    } else {
-        [big, mid, small]
-    };
-    let levels = [big, mid, small].map(|(labels, count)| Level {
-        shapes: shape_stats(&labels, count, &lab),
-        labels,
-    });
-    Shapes {
-        width: w,
-        height: h,
-        levels,
+    let (labels, mix) = regions::clean(&ctx, &labels, &pal);
+
+    let labels = borders::smooth(&labels, w, h, long.max(0.25));
+    let (labels, mix) = regions::clean_after(&ctx, &labels, &mix, &pal);
+    Ok(paint(&labels, &mix, &lab, w, h, pal.len()))
+}
+
+/// The picture, the mixes and the anchors from the final labels and the mix of each label. A
+/// mix is the mean color of all its pixels; the mixes go darkest first, and unused ones go.
+fn paint(labels: &[u32], mix: &[usize], lab: &[Ok3], w: usize, h: usize, k: usize) -> Painted {
+    let of_mix: Vec<u32> = labels.iter().map(|&l| mix[l as usize] as u32).collect();
+    let mean = label_means(&of_mix, k, lab);
+    // every label has pixels, so a mix is used when some label has it
+    let mut used: Vec<usize> = (0..k).filter(|m| mix.contains(m)).collect();
+    used.sort_by(|&a, &b| mean[a][0].total_cmp(&mean[b][0]).then(a.cmp(&b)));
+    let mut rank = vec![0u8; k];
+    for (r, &m) in used.iter().enumerate() {
+        rank[m] = r as u8;
     }
+    let rgb: Vec<[u8; 3]> = (0..k).map(|m| oklab::to_srgb(mean[m])).collect();
+    let data = labels.iter().flat_map(|&l| rgb[mix[l as usize]]).collect();
+    let label_mix: Vec<u8> = mix.iter().map(|&m| rank[m]).collect();
+    Painted {
+        picture: Rgb::from_vec(w, h, 3, data),
+        mixes: used.iter().map(|&m| rgb[m]).collect(),
+        anchors: anchors::find(labels, &label_mix, w, h),
+    }
+}
+
+/// How much the hue and chroma (a and b of `OKLab`) count in [`mix_distance`]: their range is
+/// about a third of the range of L, so a red against a skin tone weighs like a value step.
+const MIX_AB: f32 = 2.0;
+
+/// The paint distance of two `OKLab` colors, with a and b times `MIX_AB`.
+fn mix_distance(a: Ok3, b: Ok3) -> f32 {
+    let [dl, da, db] = [0, 1, 2].map(|k| a[k] - b[k]);
+    (dl * dl + MIX_AB * MIX_AB * (da * da + db * db)).sqrt()
 }
 
 /// Snaps the borders of the small labels to the picture. For every pair of shapes that share a
@@ -604,25 +324,17 @@ impl Snap<'_> {
     /// pixels along the border of the pair.
     fn border_thresholds(&self, labels: &[u32], w: usize, h: usize) -> Vec<Option<f32>> {
         let mut threshold = vec![(0f64, 0u32); self.count * self.count];
-        for i in 0..w * h {
-            for j in [
-                (i % w + 1 < w).then(|| i + 1),
-                (i / w + 1 < h).then(|| i + w),
-            ]
-            .into_iter()
-            .flatten()
-            {
-                let (a, b) = (labels[i], labels[j]);
-                if a == b {
-                    continue;
-                }
-                let (lo, hi) = (a.min(b), a.max(b));
-                let t = &mut threshold[lo as usize * self.count + hi as usize];
-                for p in [i, j] {
-                    if let Some((along, _)) = self.project(p, lo, hi) {
-                        t.0 += f64::from(along);
-                        t.1 += 1;
-                    }
+        for (i, j) in right_down(w, h) {
+            let (a, b) = (labels[i], labels[j]);
+            if a == b {
+                continue;
+            }
+            let (lo, hi) = (a.min(b), a.max(b));
+            let t = &mut threshold[lo as usize * self.count + hi as usize];
+            for p in [i, j] {
+                if let Some((along, _)) = self.project(p, lo, hi) {
+                    t.0 += f64::from(along);
+                    t.1 += 1;
                 }
             }
         }
@@ -671,112 +383,6 @@ impl Snap<'_> {
 /// them does not snap.
 const SAME_MEAN: f32 = 1e-8;
 
-/// The three levels with the small labels replaced by `small`, the medium and big labels lifted
-/// from them through the parents the input levels define, so the levels nest.
-fn lift_levels(
-    [big, mid, small]: [(Vec<u32>, usize); 3],
-    snapped: Vec<u32>,
-) -> [(Vec<u32>, usize); 3] {
-    let mut to_mid = vec![NONE; small.1];
-    let mut to_big = vec![NONE; small.1];
-    for ((&s, &m), &b) in small.0.iter().zip(&mid.0).zip(&big.0) {
-        to_mid[s as usize] = m;
-        to_big[s as usize] = b;
-    }
-    let new_mid = snapped.iter().map(|&s| to_mid[s as usize]).collect();
-    let new_big = snapped.iter().map(|&s| to_big[s as usize]).collect();
-    [(new_big, big.1), (new_mid, mid.1), (snapped, small.1)]
-}
-
-/// Rounds the boundaries: a mode filter of radius `r` on the big labels, then on the medium labels
-/// and then on the small ones, each limited to the children of the shape the level above chose at
-/// that pixel, so the three levels still nest. A big border is voted on by the big shapes, so the
-/// small shapes along it do not split the vote. Where `flat` marks the picture as flat the radius
-/// is `WIDE` times `r`: a border there follows faint wobbles of the gradient, and the wider vote
-/// irons them out, while a thin shape with real edges keeps its size. Each level is relabeled in
-/// order of first pixel, so the label ids stay dense.
-fn smooth_levels(
-    [big, mid, small]: [(Vec<u32>, usize); 3],
-    w: usize,
-    h: usize,
-    r: usize,
-    flat: &[bool],
-) -> [(Vec<u32>, usize); 3] {
-    // the shape of the coarser level that holds each shape of the finer one
-    let parents = |fine: &(Vec<u32>, usize), coarse: &[u32]| -> Vec<u32> {
-        let mut up = vec![NONE; fine.1];
-        for (&f, &c) in fine.0.iter().zip(coarse) {
-            up[f as usize] = c;
-        }
-        up
-    };
-    let wide = Some((WIDE * r, flat));
-    let round_big = mode_filter(&big.0, w, h, r, wide, big.1, None);
-    let to_big = parents(&mid, &big.0);
-    let round_mid = mode_filter(&mid.0, w, h, r, wide, mid.1, Some((&to_big, &round_big)));
-    let to_mid = parents(&small, &mid.0);
-    let round_small = mode_filter(
-        &small.0,
-        w,
-        h,
-        r,
-        wide,
-        small.1,
-        Some((&to_mid, &round_mid)),
-    );
-    [round_big, round_mid, round_small].map(|labels| relabel(&labels))
-}
-
-/// The radius in px of the mode filter for the `smooth` knob (1 to 3) on a picture of this long
-/// side: `px` per step at 1024 px (`SMOOTH_PX` in most views), scaled with the long side, at least `smooth`. The
-/// superpixel seeds are about 17 px apart at 1024 px, so one step is wide enough to round a border
-/// that follows them.
-fn smooth_radius(smooth: usize, px: f32, long: usize) -> usize {
-    let scaled = (smooth as f32 * px * long as f32 / 1024.0).round() as usize;
-    scaled.max(smooth)
-}
-
-/// Mode filter radius per smooth step, in px at a long side of 1024.
-const SMOOTH_PX: f32 = 12.0;
-
-/// How many times `r` the mode filter radius is where the picture is flat.
-const WIDE: usize = 2;
-
-/// Mean squared weighted gradient of `lab` (forward differences along x and y) over the square of
-/// radius `r` around a pixel below this marks the picture as flat there. A flat gradient of 0.1 L
-/// over 300 px gives about 2e-7, a real edge in the window 1e-4 and more.
-const FLAT_GRAD: f32 = 4e-6;
-
-/// Where the picture is flat: the mean squared weighted gradient of `lab` over the square of
-/// radius `r` around the pixel is below `FLAT_GRAD`.
-fn flat_map(lab: &[Ok3], w: usize, h: usize, r: usize, weights: [f32; 3]) -> Vec<bool> {
-    let dist = |a: Ok3, b: Ok3| -> f32 {
-        (0..3)
-            .map(|k| weights[k] * (a[k] - b[k]) * (a[k] - b[k]))
-            .sum()
-    };
-    let grad: Vec<f32> = (0..w * h)
-        .map(|i| {
-            let (x, y) = (i % w, i / w);
-            let dx = if x + 1 < w {
-                dist(lab[i], lab[i + 1])
-            } else {
-                0.0
-            };
-            let dy = if y + 1 < h {
-                dist(lab[i], lab[i + w])
-            } else {
-                0.0
-            };
-            dx + dy
-        })
-        .collect();
-    box_mean(&grad, w, h, r)
-        .into_iter()
-        .map(|g| g < FLAT_GRAD)
-        .collect()
-}
-
 /// Labels renumbered 0.. in order of first pixel, and how many there are.
 fn relabel(labels: &[u32]) -> (Vec<u32>, usize) {
     let top = labels.iter().copied().max().map_or(0, |m| m as usize + 1);
@@ -794,31 +400,6 @@ fn relabel(labels: &[u32]) -> (Vec<u32>, usize) {
         })
         .collect();
     (out, next as usize)
-}
-
-/// Mean color and area of every label, from the original pixels.
-fn shape_stats(labels: &[u32], count: usize, lab: &[Ok3]) -> Vec<Shape> {
-    let mut sum = vec![[0f64; 3]; count];
-    let mut area = vec![0u32; count];
-    for (i, &l) in labels.iter().enumerate() {
-        let s = &mut sum[l as usize];
-        for c in 0..3 {
-            s[c] += f64::from(lab[i][c]);
-        }
-        area[l as usize] += 1;
-    }
-    sum.iter()
-        .zip(&area)
-        .map(|(s, &a)| {
-            let n = f64::from(a.max(1));
-            let color = [(s[0] / n) as f32, (s[1] / n) as f32, (s[2] / n) as f32];
-            Shape {
-                area: a,
-                color,
-                rgb: oklab::to_srgb(color),
-            }
-        })
-        .collect()
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -942,6 +523,8 @@ struct Edge {
 struct Node {
     area: u32,
     sum: [f64; 3],
+    /// The summed importance of its pixels.
+    imp: f64,
     adj: BTreeMap<u32, Edge>,
     alive: bool,
 }
@@ -958,18 +541,20 @@ struct Rag<'a> {
 }
 
 impl<'a> Rag<'a> {
-    fn new(lab: &[Ok3], sp: &[u32], n: usize, w: usize, opts: &'a ShapesOpts) -> Self {
+    fn new(lab: &[Ok3], imp: &[f32], sp: &[u32], n: usize, w: usize, opts: &'a ShapesOpts) -> Self {
         let mut nodes: Vec<Node> = (0..n)
             .map(|_| Node {
                 area: 0,
                 sum: [0.0; 3],
+                imp: 0.0,
                 adj: BTreeMap::new(),
                 alive: true,
             })
             .collect();
-        for (p, &l) in lab.iter().zip(sp) {
+        for ((p, &l), &v) in lab.iter().zip(sp).zip(imp) {
             let node = &mut nodes[l as usize];
             node.area += 1;
+            node.imp += f64::from(v);
             for (s, &v) in node.sum.iter_mut().zip(p) {
                 *s += f64::from(v);
             }
@@ -995,17 +580,8 @@ impl<'a> Rag<'a> {
                 e.grad += step;
             }
         };
-        let h = lab.len() / w;
-        for y in 0..h {
-            for x in 0..w {
-                let i = y * w + x;
-                if x + 1 < w {
-                    link(&mut nodes, i, i + 1);
-                }
-                if y + 1 < h {
-                    link(&mut nodes, i, i + w);
-                }
-            }
+        for (i, j) in right_down(w, lab.len() / w) {
+            link(&mut nodes, i, j);
         }
         let mut rag = Self {
             parent: vec![NONE; n],
@@ -1025,7 +601,9 @@ impl<'a> Rag<'a> {
         rag
     }
 
-    /// (total cost, Ward plus edge cost) of merging `a` and `b` that share the edge `e`.
+    /// (total cost, Ward plus edge cost) of merging `a` and `b` that share the edge `e`. Both
+    /// are times the mean importance of the more important of the two, to `imp_pow`, so the
+    /// ground merges first and the subject last.
     fn pair(&self, a: usize, b: usize, e: &Edge) -> (f32, f32) {
         let (na, nb) = (&self.nodes[a], &self.nodes[b]);
         let (fa, fb) = (f64::from(na.area), f64::from(nb.area));
@@ -1037,7 +615,9 @@ impl<'a> Rag<'a> {
         let ward = fa * fb / (fa + fb) * d2;
         let base = (ward + f64::from(self.opts.edge_weight) * e.grad) as f32;
         let size = self.opts.size_weight * (fa.min(fb) as f32).sqrt();
-        (base + size, base)
+        let most = (na.imp / fa).max(nb.imp / fb) as f32;
+        let gain = libm::powf(most, self.opts.imp_pow);
+        ((base + size) * gain, base * gain)
     }
 
     fn push_pair(&mut self, a: usize, b: usize, e: &Edge) {
@@ -1063,9 +643,13 @@ impl<'a> Rag<'a> {
                 })
                 .or_insert(e);
         }
-        let (area, sum) = {
+        let (area, sum, imp) = {
             let (na, nb) = (&self.nodes[a], &self.nodes[b]);
-            (na.area + nb.area, [0, 1, 2].map(|k| na.sum[k] + nb.sum[k]))
+            (
+                na.area + nb.area,
+                [0, 1, 2].map(|k| na.sum[k] + nb.sum[k]),
+                na.imp + nb.imp,
+            )
         };
         self.nodes[a].alive = false;
         self.nodes[b].alive = false;
@@ -1082,6 +666,7 @@ impl<'a> Rag<'a> {
         self.nodes.push(Node {
             area,
             sum,
+            imp,
             adj,
             alive: true,
         });
@@ -1119,40 +704,6 @@ impl<'a> Rag<'a> {
                 break;
             }
         }
-    }
-
-    /// Merges every region below `floor` pixels into its cheapest neighbor, the smallest first.
-    fn absorb(&mut self, floor: u32) {
-        while self.alive > 1 {
-            let mut pick: Option<(usize, usize)> = None;
-            for (i, n) in self.nodes.iter().enumerate() {
-                if !n.alive || pick.is_some_and(|(j, _)| n.area >= self.nodes[j].area) {
-                    continue;
-                }
-                if n.area >= floor {
-                    continue;
-                }
-                if let Some(x) = self.absorb_target(i) {
-                    pick = Some((i, x));
-                }
-            }
-            let Some((a, x)) = pick else {
-                break;
-            };
-            self.merge(a, x);
-        }
-    }
-
-    /// The neighbor of `a` that `absorb` merges it into: the cheapest.
-    fn absorb_target(&self, a: usize) -> Option<usize> {
-        let mut best: Option<(f32, usize)> = None;
-        for (&x, e) in &self.nodes[a].adj {
-            let key = self.pair(a, x as usize, e).0;
-            if best.is_none_or(|(k, _)| key < k) {
-                best = Some((key, x as usize));
-            }
-        }
-        best.map(|(_, x)| x)
     }
 
     /// Region label of every pixel for the regions alive now, and their count.

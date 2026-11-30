@@ -126,11 +126,11 @@ fn test_values_ranges_match_the_core() {
 fn test_shapes_ranges_match_the_core() {
     let (src, work) = (look_ts(), tiny());
     let range = |key| fit_range(&src, "shapes", key);
-    check("shapes.step", range("step"), |v| {
-        render::shapes_layer(&work, u(v), 50.0)
+    check("shapes.mixes", range("mixes"), |v| {
+        render::shapes_layer(&work, 50.0, u(v))
     });
     check("shapes.detail", range("detail"), |v| {
-        render::shapes_layer(&work, 3, v as f64)
+        render::shapes_layer(&work, v as f64, 12)
     });
 }
 

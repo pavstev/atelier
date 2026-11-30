@@ -84,7 +84,8 @@ export async function loadPhoto(img: ImageData): Promise<void> {
 	await toLayers(img);
 }
 
-/** Draws one layer over `img`; Values also returns its tones and Shapes its piles, darkest first.
+/** Draws one layer over `img`; Values also returns its tones, Shapes its mixes (darkest first) and
+ * the anchors of its numbers.
  * Rejects with an Error that holds the core's message. */
 export async function draw(
 	img: ImageData,
@@ -100,5 +101,6 @@ export async function draw(
 	return {
 		layer: new ImageData(new Uint8ClampedArray(r.rgba), r.width, r.height),
 		tones: r.tones,
+		anchors: r.anchors,
 	};
 }

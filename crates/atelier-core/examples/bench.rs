@@ -1,6 +1,6 @@
 //! Tool bench: renders the three layers (Shapes, Values, Grid) for every photo in a folder,
-//! the way the web app does (a 1024 px work picture, the start values of `DEFAULTS` in
-//! `app/web/src/features/tools/settings.ts`), and puts each photo's layers in one row. Two tags stack into a
+//! the way the web app does (a 1024 px work picture, the start values of `LOOK` in
+//! `app/web/src/features/tools/look.ts`), and puts each photo's layers in one row. Two tags stack into a
 //! before and after sheet. The photos and the pictures stay out of git: keep both under `.agents/`.
 //!
 //! ```text
@@ -15,8 +15,8 @@
 //! `NAME` keeps only the photos whose file name holds it. `compare` writes
 //! `OUT/cmp-BEFORE-AFTER-<photo>.png`.
 //!
-//! Env vars override the start values of one run: `BENCH_SHAPES_STEP` (0 to 3), `BENCH_SHAPES_DETAIL` (0 to 100),
-//! `BENCH_VALUES_PRESET` (0 to 3), `BENCH_VALUES_DETAIL` (0 to 100) and `BENCH_GRID_CELLS` (the
+//! Env vars override the start values of one run: `BENCH_SHAPES_DETAIL` (0 to 100), `BENCH_SHAPES_MIXES`
+//! (4 to 24), `BENCH_VALUES_PRESET` (0 to 4), `BENCH_VALUES_DETAIL` (0 to 100) and `BENCH_GRID_CELLS` (the
 //! squares across the width, 1 to 500). Unset means the constant. A bad value prints one error
 //! line and exits with a non-zero code.
 
@@ -32,8 +32,8 @@ use support::{Res, decode, over, photos, png_bytes, stem};
 /// The long side of the work picture (`WORK_LONG_SIDE` in
 /// `app/web/src/coreClient.ts`).
 const WORK_PX: u32 = 1024;
-/// The start values of the layers (`DEFAULTS` in `app/web/src/features/tools/settings.ts`).
-const SHAPES_STEP: u32 = 3;
+/// The start values of the layers (`LOOK` in `app/web/src/features/tools/look.ts`).
+const SHAPES_MIXES: u32 = 12;
 const SHAPES_DETAIL: f64 = 50.0;
 const VALUES_PRESET: u32 = 1;
 const VALUES_DETAIL: f64 = 50.0;
@@ -47,7 +47,7 @@ const LAYERS: [&str; 3] = ["shapes", "values", "grid"];
 
 /// The values of one run: the constants above, or what the `BENCH_*` env vars say.
 struct Knobs {
-    shapes_step: u32,
+    shapes_mixes: u32,
     shapes_detail: f64,
     values_preset: u32,
     values_detail: f64,
@@ -72,7 +72,7 @@ where
 impl Knobs {
     fn from_env() -> Res<Self> {
         Ok(Self {
-            shapes_step: knob_env("BENCH_SHAPES_STEP", SHAPES_STEP, 0, 3)?,
+            shapes_mixes: knob_env("BENCH_SHAPES_MIXES", SHAPES_MIXES, 4, 24)?,
             shapes_detail: knob_env("BENCH_SHAPES_DETAIL", SHAPES_DETAIL, 0.0, 100.0)?,
             values_preset: knob_env("BENCH_VALUES_PRESET", VALUES_PRESET, 0, 4)?,
             values_detail: knob_env("BENCH_VALUES_DETAIL", VALUES_DETAIL, 0.0, 100.0)?,
@@ -137,7 +137,9 @@ fn render(dir: &Path, out: &Path, tag: &str, only: Option<&str>) -> Res<()> {
 /// The three layers of `work` as pictures, in the order of `LAYERS`, with the start values of the
 /// web app.
 fn draw(work: &Rgb, k: &Knobs) -> Res<Vec<Rgb>> {
-    let (shapes, piles) = shapes_layer(work, k.shapes_step, k.shapes_detail)?;
+    let t = std::time::Instant::now();
+    let (shapes, mixes, anchors) = shapes_layer(work, k.shapes_detail, k.shapes_mixes)?;
+    let ms = t.elapsed().as_millis();
     let (values, tones) = values_layer(work, k.values_preset, k.values_detail)?;
     let hex = |c: &[[u8; 3]]| {
         c.iter()
@@ -145,7 +147,13 @@ fn draw(work: &Rgb, k: &Knobs) -> Res<Vec<Rgb>> {
             .collect::<Vec<_>>()
             .join(" ")
     };
-    eprintln!("  piles {}  tones {}", hex(&piles), hex(&tones));
+    eprintln!(
+        "  shapes {} mixes {} in {ms} ms: {}  tones {}",
+        anchors.len(),
+        mixes.len(),
+        hex(&mixes),
+        hex(&tones)
+    );
     let grid = grid_layer(work, k.grid_cells * 1000)?;
     Ok(vec![
         over(work, &shapes),

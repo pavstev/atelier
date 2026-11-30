@@ -3,7 +3,7 @@
 // photo (`useSize.ts`); the cut itself is made in `useSize` before the layers see the photo. The width and
 // height boxes always show the paper in cm; typing in one makes the size custom (no chip is lit).
 import { ToggleButton, ToggleButtonGroup } from "@heroui/react";
-import { NumberBox, Toggle } from "@/ui/fields";
+import { NumberBox, ToggleRow } from "@/ui/fields";
 import {
 	type Choice,
 	CUSTOM,
@@ -87,15 +87,12 @@ export default function SizeCard(p: {
 					onBlur={height.flush}
 				/>
 			</div>
-			<div className="flex min-h-(--icon-btn-bar) items-center justify-between gap-2">
-				<span className="text-xs text-muted">Cut photo to paper</span>
-				<Toggle
-					testid="size-cut"
-					label="Cut photo to paper"
-					on={c.fit}
-					onChange={(fit) => p.onChange((cur) => ({ ...cur, fit }))}
-				/>
-			</div>
+			<ToggleRow
+				testid="size-cut"
+				label="Cut photo to paper"
+				on={c.fit}
+				onChange={(fit) => p.onChange((cur) => ({ ...cur, fit }))}
+			/>
 			<p
 				data-testid="size-fact"
 				aria-live="polite"

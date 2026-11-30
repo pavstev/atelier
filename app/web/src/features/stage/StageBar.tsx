@@ -37,6 +37,8 @@ export default function StageBar(p: {
 	onLook: (f: (s: Look) => Look) => void;
 	/** The paper or canvas of the photo (the paper block of the Grid card). */
 	size: SizeState;
+	/** The shapes and mixes of the drawn Shapes picture (the fact line of its card), or null. */
+	shapeFacts: { shapes: number; mixes: number } | null;
 	/** The color picker is on. */
 	picking: boolean;
 	/** A color just held from the legend: the open card gives way to the picker card. */
@@ -159,7 +161,13 @@ export default function StageBar(p: {
 											})),
 						}}
 					>
-						<ToolCard id={id} look={p.look} onLook={p.onLook} size={p.size} />
+						<ToolCard
+							id={id}
+							look={p.look}
+							onLook={p.onLook}
+							size={p.size}
+							shapeFacts={p.shapeFacts}
+						/>
 					</Popup>
 				))}
 				<span className="h-5 w-px bg-separator" />

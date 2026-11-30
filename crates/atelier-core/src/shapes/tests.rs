@@ -1,472 +1,164 @@
-//! Tests of the shapes module.
+//! Tests of the Shapes view: flat mixes, a full picture, the floors, the anchors and the same
+//! bytes for the same input.
 
 use super::*;
 
-/// Four flat rectangles of strong, different colors.
-fn four_rects() -> Rgb {
-    let (w, h) = (96, 64);
+/// A 160 by 120 picture: a dark ground, a light disc with a soft rim, a thin dark bar, a small
+/// light dot and a red patch.
+fn scene() -> Rgb {
+    let (w, h) = (160usize, 120usize);
     let mut data = Vec::with_capacity(w * h * 3);
     for y in 0..h {
         for x in 0..w {
-            let c = if x < 30 {
-                [200, 40, 40]
-            } else if y < 20 {
-                [40, 60, 200]
-            } else if y < 44 {
-                [230, 220, 60]
-            } else {
-                [40, 160, 60]
-            };
-            data.extend_from_slice(&c);
+            let (dx, dy) = (x as f32 - 80.0, y as f32 - 60.0);
+            let r = (dx * dx + dy * dy).sqrt();
+            // a soft rim from 33 to 36 px
+            let t = ((36.0 - r) / 3.0).clamp(0.0, 1.0);
+            let mut c = [20.0 + 200.0 * t, 22.0 + 180.0 * t, 30.0 + 150.0 * t];
+            if (70..90).contains(&y) && (20..50).contains(&x) {
+                c = [200.0, 40.0, 40.0];
+            }
+            if (55..58).contains(&y) && (95..140).contains(&x) {
+                c = [10.0, 10.0, 10.0];
+            }
+            if (95..100).contains(&y) && (120..125).contains(&x) {
+                c = [250.0, 250.0, 250.0];
+            }
+            data.extend(c.map(|v| v as u8));
         }
     }
     Rgb::from_vec(w, h, 3, data)
 }
 
-/// Slow gradients plus two blocks, so merges have real choices.
-fn ramps() -> Rgb {
-    let (w, h) = (120, 80);
-    let mut data = Vec::with_capacity(w * h * 3);
-    for y in 0..h {
-        for x in 0..w {
-            let (mut r, mut g, mut b) = (60 + x, 80 + y, 120 + usize::midpoint(x, y));
-            if (30..60).contains(&x) && (20..50).contains(&y) {
-                (r, g, b) = (230, 200, 90);
-            }
-            if x >= 90 && y >= 50 {
-                (r, g, b) = (20, 20, 30);
-            }
-            data.extend_from_slice(&[r as u8, g as u8, b as u8]);
-        }
-    }
-    Rgb::from_vec(w, h, 3, data)
-}
-
-fn small_opts() -> ShapesOpts {
-    ShapesOpts {
-        seeds: 60,
-        ..ShapesOpts::default()
-    }
-}
-
-/// True when every medium shape lies inside one big shape and every small one inside one medium
-/// shape (the paint steps read the medium shape that holds a small one).
-fn is_nested(s: &Shapes) -> bool {
-    (1..3).all(|l| {
-        let mut owner = vec![NONE; s.levels[l].shapes.len()];
-        s.levels[l]
-            .labels
-            .iter()
-            .zip(&s.levels[l - 1].labels)
-            .all(|(&fine, &coarse)| {
-                let o = &mut owner[fine as usize];
-                if *o == NONE {
-                    *o = coarse;
-                }
-                *o == coarse
-            })
-    })
-}
-
-#[test]
-fn test_levels_nest() {
-    for img in [four_rects(), ramps()] {
-        let s = decompose(&img, &small_opts());
-        assert!(is_nested(&s));
-        let counts: Vec<usize> = s.levels.iter().map(|l| l.shapes.len()).collect();
-        assert!(
-            counts[BIG] <= counts[MID] && counts[MID] <= counts[SMALL],
-            "{counts:?}"
-        );
-        for lv in &s.levels {
-            let total: u32 = lv.shapes.iter().map(|s| s.area).sum();
-            assert_eq!(total as usize, s.width * s.height);
-        }
-    }
-}
-
-#[test]
-fn test_four_rects_make_four_big_shapes() {
-    let s = decompose(&four_rects(), &small_opts());
-    let big = &s.levels[BIG];
-    assert_eq!(big.shapes.len(), 4, "{:?}", big.shapes);
-    // each rectangle is one shape: the labels of its corners differ from the others
-    let at = |x: usize, y: usize| big.labels[y * s.width + x];
-    let corners = [at(2, 2), at(60, 2), at(60, 30), at(60, 60)];
-    for i in 0..4 {
-        for j in i + 1..4 {
-            assert_ne!(corners[i], corners[j]);
-        }
-    }
-    assert_eq!(big.shapes[at(2, 2) as usize].rgb, [200, 40, 40]);
-    assert_eq!(big.shapes[at(60, 30) as usize].rgb, [230, 220, 60]);
-}
-
-#[test]
-fn test_same_input_same_labels() {
-    let img = ramps();
-    let a = decompose(&img, &small_opts());
-    let b = decompose(&img, &small_opts());
-    assert_eq!(a, b);
-}
-
-/// A grid of 8 x 6 flat cells in 48 different colors, so every level has real choices.
-fn cells() -> Rgb {
-    let (w, h) = (160, 120);
-    let mut data = Vec::with_capacity(w * h * 3);
-    for y in 0..h {
-        for x in 0..w {
-            let k = (x / 20) * 7 + (y / 20) * 13;
-            let c = [
-                (k * 53 + 20) % 256,
-                (k * 97 + 60) % 256,
-                (k * 31 + 140) % 256,
-            ];
-            data.extend_from_slice(&c.map(|v| v as u8));
-        }
-    }
-    Rgb::from_vec(w, h, 3, data)
-}
-
-/// The settings the tests cut with: the level (0 big, 1 mid, 2 small), the detail, the mode
-/// filter radius and the guide weight.
-#[derive(Clone, Copy)]
-struct Cut {
-    level: u8,
-    detail: f32,
-    smooth: u8,
-    guide: f32,
-}
-
-fn sv(level: u8) -> Cut {
-    Cut {
-        level,
-        detail: 0.5,
-        smooth: 0,
-        guide: 0.5,
-    }
-}
-
-/// Cuts `work` and returns the shapes and the index of the level that `v.level` names.
-fn cut(work: &Rgb, v: &Cut) -> (Shapes, usize) {
-    let mut opts = ShapesOpts {
-        smooth: usize::from(v.smooth),
-        guide: v.guide,
-        ..ShapesOpts::default()
-    };
-    let scale = 0.5 + v.detail;
-    opts.counts = opts
-        .counts
-        .map(|c| ((c as f32 * scale).round() as usize).max(1));
-    let shapes = decompose(work, &opts);
-    let level = match v.level {
-        0 => BIG,
-        1 => MID,
-        _ => SMALL,
-    };
-    (shapes, level)
-}
-
-/// The biggest jump of the border between label 0 (left) and 1 (right) from one row to the
-/// next, in px.
-fn biggest_step(labels: &[u32], w: usize, h: usize) -> usize {
-    let at = |y: usize| {
-        labels[y * w..(y + 1) * w]
-            .iter()
-            .take_while(|&&l| l == 0)
-            .count()
-    };
-    (1..h).map(|y| at(y).abs_diff(at(y - 1))).max().unwrap_or(0)
-}
-
-#[test]
-fn test_smooth_rounds_a_stepped_border() {
-    // a border in steps of 16 px, as seeds on a grid make it on a flat gradient
-    let (w, h) = (160, 128);
-    let labels: Vec<u32> = (0..w * h)
-        .map(|i| u32::from(i % w >= 40 + (i / w / 16) * 16))
-        .collect();
-    assert_eq!(biggest_step(&labels, w, h), 16);
-    let round = mode_filter(
-        &labels,
-        w,
-        h,
-        smooth_radius(1, SMOOTH_PX, 1024),
-        None,
-        2,
-        None,
-    );
-    let step = biggest_step(&round, w, h);
-    assert!(step <= 4, "the border still steps {step} px");
-    // the radius grows with the knob and the long side
-    assert!(smooth_radius(2, SMOOTH_PX, 1024) > smooth_radius(1, SMOOTH_PX, 1024));
-    assert!(smooth_radius(1, SMOOTH_PX, 2048) > smooth_radius(1, SMOOTH_PX, 1024));
-    assert_eq!(smooth_radius(1, SMOOTH_PX, 64), 1);
-}
-
-/// A grey ramp along the direction 30 degrees below the x axis: iso lines run steeply down
-/// to the left, so a border that follows them moves about 0.58 px per row.
-fn ramp_30() -> Rgb {
-    let (w, h) = (160, 160);
-    let mut data = Vec::with_capacity(w * h * 3);
-    for y in 0..h {
-        for x in 0..w {
-            let t = (0.866 * x as f32 + 0.5 * y as f32) / (1.366 * (w - 1) as f32);
-            let v = (40.0 + 180.0 * t).round() as u8;
-            data.extend_from_slice(&[v, v, v]);
-        }
-    }
-    Rgb::from_vec(w, h, 3, data)
-}
-
-/// For every pair of labels, the runs of consecutive rows where the pair has exactly one
-/// vertical border crossing: the x of that crossing per row.
-fn border_runs(labels: &[u32], w: usize, h: usize) -> Vec<Vec<usize>> {
-    let mut per_pair: BTreeMap<(u32, u32), Vec<(usize, usize)>> = BTreeMap::new();
-    for y in 0..h {
-        let mut seen: BTreeMap<(u32, u32), Vec<usize>> = BTreeMap::new();
-        for x in 0..w - 1 {
-            let (a, b) = (labels[y * w + x], labels[y * w + x + 1]);
-            if a != b {
-                seen.entry((a.min(b), a.max(b))).or_default().push(x);
-            }
-        }
-        for (pair, xs) in seen {
-            if let [x] = xs[..] {
-                per_pair.entry(pair).or_default().push((y, x));
-            }
-        }
-    }
-    let mut runs = Vec::new();
-    for pts in per_pair.values() {
-        let mut run = vec![pts[0]];
-        for &p in &pts[1..] {
-            if p.0 == run[run.len() - 1].0 + 1 {
-                run.push(p);
-            } else {
-                runs.push(std::mem::replace(&mut run, vec![p]));
-            }
-        }
-        runs.push(run);
-    }
-    runs.into_iter()
-        .filter(|r| r.len() >= 12)
-        .map(|r| r.into_iter().map(|(_, x)| x).collect())
+fn colors(img: &Rgb) -> std::collections::BTreeSet<[u8; 3]> {
+    img.data
+        .chunks_exact(3)
+        .map(|p| [p[0], p[1], p[2]])
         .collect()
 }
 
 #[test]
-fn test_smooth_straightens_a_border_on_a_gradient() {
-    // seeds about 16 px apart cut the ramp into cells, and the four bands of the small level
-    // have staircase borders between them; snapped and rounded, every border is a straight
-    // iso line: no jump over 2 px between rows and no tread of 4 rows or more
-    let opts = ShapesOpts {
-        seeds: 100,
-        counts: [2, 3, 4],
-        smooth: 1,
-        ..ShapesOpts::default()
+fn test_view_paints_only_the_mixes() {
+    let p = view(&scene(), 0.5, 6).unwrap();
+    let got = colors(&p.picture);
+    assert!(!p.mixes.is_empty() && p.mixes.len() <= 6);
+    let mixes: std::collections::BTreeSet<[u8; 3]> = p.mixes.iter().copied().collect();
+    assert_eq!(got, mixes, "every pixel is a mix and every mix is used");
+}
+
+#[test]
+fn test_mixes_go_darkest_first() {
+    let p = view(&scene(), 0.5, 8).unwrap();
+    let l: Vec<f32> = p.mixes.iter().map(|&c| oklab::from_srgb(c)[0]).collect();
+    assert!(l.windows(2).all(|w| w[0] <= w[1]), "{l:?}");
+}
+
+#[test]
+fn test_one_anchor_per_shape_inside_its_shape() {
+    let img = scene();
+    let p = view(&img, 0.5, 8).unwrap();
+    let (labels, n) = regions::components(
+        &p.picture
+            .data
+            .chunks_exact(3)
+            .map(|c| u32::from(c[0]) << 16 | u32::from(c[1]) << 8 | u32::from(c[2]))
+            .collect::<Vec<_>>(),
+        img.width,
+        img.height,
+    );
+    assert_eq!(p.anchors.len(), n, "one anchor per shape");
+    let mut seen = vec![false; n];
+    for a in &p.anchors {
+        assert!((a.mix as usize) < p.mixes.len());
+        let i = usize::from(a.y) * img.width + usize::from(a.x);
+        let px = &p.picture.data[3 * i..3 * i + 3];
+        assert_eq!(px, &p.mixes[a.mix as usize], "the anchor sits in its mix");
+        assert!(a.r >= 1);
+        seen[labels[i] as usize] = true;
+    }
+    assert!(seen.iter().all(|&s| s), "each shape has its own anchor");
+}
+
+#[test]
+fn test_keeps_the_red_patch_and_the_thin_dark_bar() {
+    let p = view(&scene(), 0.5, 8).unwrap();
+    let at = |x: usize, y: usize| {
+        let i = 3 * (y * 160 + x);
+        [
+            p.picture.data[i],
+            p.picture.data[i + 1],
+            p.picture.data[i + 2],
+        ]
     };
-    let s = decompose(&ramp_30(), &opts);
-    let runs = border_runs(&s.levels[SMALL].labels, s.width, s.height);
-    assert!(runs.len() >= 3, "{} border runs", runs.len());
-    for xs in &runs {
-        let mut tread = 1;
-        for pair in xs.windows(2) {
-            let dx = pair[0].abs_diff(pair[1]);
-            assert!(dx <= 2, "a jump of {dx} px in {xs:?}");
-            tread = if dx == 0 { tread + 1 } else { 1 };
-            assert!(tread < 4, "a tread of {tread} rows in {xs:?}");
-        }
+    let red = at(35, 80);
+    assert!(
+        red[0] > red[1] + 60,
+        "the red patch keeps a red mix: {red:?}"
+    );
+    let bar = at(120, 56);
+    let disc = at(80, 60);
+    assert!(
+        oklab::from_srgb(bar)[0] + 0.2 < oklab::from_srgb(disc)[0],
+        "the thin dark bar stays dark: {bar:?} on {disc:?}"
+    );
+}
+
+#[test]
+fn test_no_halo_ring_on_the_soft_rim() {
+    // across the soft rim (x from 110 to 120 on the middle row) at most one border: no ring
+    let p = view(&scene(), 0.5, 8).unwrap();
+    let row: Vec<&[u8]> = (110..122)
+        .map(|x| &p.picture.data[3 * (60 * 160 + x)..3 * (60 * 160 + x) + 3])
+        .collect();
+    let steps = row.windows(2).filter(|w| w[0] != w[1]).count();
+    assert!(steps <= 1, "a halo ring on the rim: {steps} steps");
+}
+
+#[test]
+fn test_detail_moves_the_count() {
+    let img = scene();
+    let few = view(&img, 0.0, 12).unwrap().anchors.len();
+    let many = view(&img, 1.0, 12).unwrap().anchors.len();
+    assert!(few <= many, "{few} at detail 0, {many} at 1");
+}
+
+#[test]
+fn test_same_input_same_bytes() {
+    let img = scene();
+    assert_eq!(view(&img, 0.5, 12).unwrap(), view(&img, 0.5, 12).unwrap());
+}
+
+#[test]
+fn test_bad_numbers_are_bad_input() {
+    let img = scene();
+    assert!(view(&img, 1.5, 12).is_err());
+    assert!(view(&img, 0.5, 3).is_err());
+    assert!(view(&img, 0.5, 25).is_err());
+}
+
+#[test]
+fn test_tiny_pictures_do_not_panic() {
+    for (w, h) in [(1, 1), (2, 1), (1, 7), (3, 3), (9, 2)] {
+        let img = Rgb::from_vec(
+            w,
+            h,
+            3,
+            (0..w * h * 3).map(|i| (i * 37 % 256) as u8).collect(),
+        );
+        let p = view(&img, 0.5, 4).unwrap();
+        assert_eq!(p.picture.data.len(), w * h * 3);
+        assert!(!p.anchors.is_empty());
     }
 }
 
 #[test]
-fn test_snap_keeps_a_thin_shape_with_real_edges() {
-    // a dark stripe 8 px wide on a light ramp, with labels that miss its edges by up to 4 px
-    // in steps; snapped, the stripe has its true area within 5 percent
-    let (w, h) = (96, 64);
-    let stripe = |x: usize| (40..48).contains(&x);
-    let lab: Vec<Ok3> = (0..w * h)
-        .map(|i| {
-            let (x, y) = (i % w, i / w);
-            let l = if stripe(x) {
-                0.2
-            } else {
-                0.6 + 0.2 * x as f32 / w as f32 + 0.05 * y as f32 / h as f32
-            };
-            [l, 0.0, 0.0]
-        })
-        .collect();
+fn test_borders_keep_a_full_tiling() {
+    // two labels split by a staircase: the smoothed labels use only those two and fill all
+    let (w, h) = (40usize, 30usize);
     let labels: Vec<u32> = (0..w * h)
-        .map(|i| {
-            let (x, y) = (i % w, i / w);
-            let off = [4usize, 0, 2, 3][(y / 16) % 4];
-            if x < 40 - off {
-                0
-            } else if x < 48 + off {
-                1
-            } else {
-                2
-            }
-        })
+        .map(|i| u32::from((i % w) > (i / w) + 5))
         .collect();
-    let snapped = snap_labels(&labels, 3, &lab, w, h, [1.75, 0.75, 0.75], 8);
-    let area = snapped.iter().filter(|&&l| l == 1).count();
-    let want = 8 * h;
-    assert!(
-        area.abs_diff(want) * 20 <= want,
-        "stripe area {area}, want {want}"
-    );
-    assert_eq!(relabel(&snapped).1, 3);
-}
-
-#[test]
-fn test_smooth_keeps_levels_nested_and_deterministic() {
-    let img = ramps();
-    let v = Cut { smooth: 3, ..sv(2) };
-    let (a, _) = cut(&img, &v);
-    let (b, _) = cut(&img, &v);
-    assert!(is_nested(&a));
-    assert_eq!(a, b);
-}
-
-#[test]
-fn test_view_detail_moves_the_count() {
-    let img = cells();
-    for level in [0, 1, 2] {
-        let count = |detail| {
-            let v = Cut {
-                detail,
-                ..sv(level)
-            };
-            let (s, l) = cut(&img, &v);
-            s.levels[l].shapes.len()
-        };
-        let (few, many) = (count(0.0), count(1.0));
-        assert!(few < many, "level {level}: {few} then {many}");
-    }
-}
-
-#[test]
-fn test_view_tiny_images_do_not_panic() {
-    for (w, h) in [(1, 1), (1, 40), (40, 1), (3, 3), (8, 8), (4, 200)] {
-        let data = (0..w * h).flat_map(|i| [(i * 37) as u8, 90, (i * 11) as u8]);
-        let img = Rgb::from_vec(w, h, 3, data.collect());
-        for level in 0..3 {
-            let v = Cut {
-                smooth: 3,
-                ..sv(level)
-            };
-            let (s, _) = cut(&img, &v);
-            assert_eq!((s.width, s.height), (w, h));
-        }
-    }
-}
-
-#[test]
-fn test_view_smooth_removes_specks() {
-    // a speck of 1 px inside a flat cell is gone after a radius 1 mode filter
-    let labels: Vec<u32> = (0..64).map(|i| u32::from(i == 27)).collect();
-    let out = mode_filter(&labels, 8, 8, 1, None, 2, None);
-    assert!(out.iter().all(|&l| l == 0));
-}
-
-#[test]
-fn test_shapes_same_at_2048() {
-    crate::test_support::assert_same_at_2048(&[0u32, 1, 2, 3], 6.0, |img, &level| {
-        crate::render::shapes_view(img, level, 0.5).unwrap().0
-    });
-}
-
-#[test]
-fn test_piles_join_near_colors_and_keep_values_apart() {
-    // two near darks share a pile; a light and a dark of the same hue do not
-    let colors = [[0.30, 0.05, 0.02], [0.31, 0.05, 0.03], [0.80, 0.05, 0.02]];
-    let (of, mixed) = piles(&colors, &[100, 50, 80]);
-    assert_eq!(of[0], of[1]);
-    assert_ne!(of[0], of[2]);
-    assert_eq!(mixed.len(), 2);
-    // the pile color is the area-weighted mean
-    let l = mixed[of[0]][0];
-    assert!(
-        (l - (0.30 * 100.0 + 0.31 * 50.0) / 150.0).abs() < 1e-5,
-        "{l}"
-    );
-    // many colors one value step apart stay at most PILES_MAX piles when the distance allows
-    let ramp: Vec<Ok3> = (0..12).map(|i| [0.2 + 0.03 * i as f32, 0.0, 0.0]).collect();
-    let (_, mixed) = piles(&ramp, &[10; 12]);
-    assert!(mixed.len() <= PILES_MAX, "{}", mixed.len());
-}
-
-#[test]
-fn test_steps_view_paints_shadows_first_and_accents_last() {
-    // a dark left half, a light right half with a small dark spot in it
-    let (w, h) = (256usize, 128usize);
-    let mut img = Rgb::filled(w, h, &[40, 40, 45]);
-    for y in 0..h {
-        for x in w / 2..w {
-            let i = img.idx(x, y);
-            img.data[i..i + 3].copy_from_slice(&[225, 215, 200]);
-        }
-    }
-    let at = |img: &Rgb, x: usize, y: usize| {
-        let i = img.idx(x, y);
-        [img.data[i], img.data[i + 1], img.data[i + 2]]
-    };
-    let (first, piles) = steps_view(&img, 0, 0.5).unwrap();
-    assert_ne!(
-        at(&first, 20, 64),
-        CANVAS,
-        "the shadow is painted in step 1"
-    );
-    assert_eq!(at(&first, 230, 64), CANVAS, "the light waits");
-    assert_eq!(piles.len(), 1);
-    let (lights, mixed) = steps_view(&img, 2, 0.5).unwrap();
-    assert!(lights.data.chunks(3).all(|p| p != CANVAS));
-    // the piles of a step come darkest first
-    let l: Vec<f32> = mixed.iter().map(|&p| oklab::from_srgb(p)[0]).collect();
-    assert!(l.windows(2).all(|x| x[0] <= x[1]), "{l:?}");
-    assert!(steps_view(&img, 4, 0.5).is_err());
-}
-
-#[test]
-fn test_piles_never_mix_two_color_families() {
-    // a warm color and a gray wall of the same value, plus many grays: the warm color keeps its
-    // own pile
-    let warm: Ok3 = [0.65, 0.05, 0.04];
-    let mut colors = vec![warm];
-    colors.extend((0..10).map(|i| [0.3 + 0.05 * i as f32, 0.0, 0.0]));
-    let mut areas = vec![50u32];
-    areas.extend([100u32; 10]);
-    let (of, mixed) = piles(&colors, &areas);
-    assert!((1..11).all(|i| of[i] != of[0]));
-    assert!((mixed[of[0]][1] - 0.05).abs() < 1e-6);
-    // the grays alone stay at most PILES_MAX piles
-    assert!(mixed.len() <= PILES_MAX + 1, "{}", mixed.len());
-}
-
-#[test]
-fn test_steps_view_keeps_a_tiny_light_as_an_accent() {
-    // a 5 by 5 px light on a dark field: the steps keep it as its own shape and paint it last
-    let (w, h) = (256usize, 128usize);
-    let mut img = Rgb::filled(w, h, &[50, 45, 40]);
-    for y in 61..66 {
-        for x in 126..131 {
-            let i = img.idx(x, y);
-            img.data[i..i + 3].copy_from_slice(&[250, 240, 220]);
-        }
-    }
-    let at = |img: &Rgb| {
-        let i = img.idx(128, 63);
-        [img.data[i], img.data[i + 1], img.data[i + 2]]
-    };
-    let (under, _) = steps_view(&img, STEP_MAX - 1, 0.5).unwrap();
-    let (last, mixed) = steps_view(&img, STEP_MAX, 0.5).unwrap();
-    assert!(
-        at(&under)[0] < 120,
-        "the underpaint is dark: {:?}",
-        at(&under)
-    );
-    assert!(at(&last)[0] > 200, "the light comes last: {:?}", at(&last));
-    assert!(!mixed.is_empty() && mixed.len() <= LEGEND_MAX);
+    let out = borders::smooth(&labels, w, h, 1.0);
+    assert_eq!(out.len(), w * h);
+    assert!(out.iter().all(|&l| l < 2));
 }

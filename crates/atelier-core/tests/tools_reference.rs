@@ -34,10 +34,10 @@ fn test_values_reference() {
 #[test]
 fn test_shapes_reference() {
     let w = work();
-    for step in 0..4 {
-        let got = render::shapes_view(&w, step, 50.0).unwrap().0;
+    for mixes in [6, 12] {
+        let got = render::shapes_view(&w, 50.0, mixes).unwrap().picture;
         assert_eq!((got.width, got.height), (w.width, w.height));
-        check(&format!("shapes_{step}"), &got);
+        check(&format!("shapes_{mixes}"), &got);
     }
 }
 

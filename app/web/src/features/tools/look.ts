@@ -14,6 +14,10 @@ import { GRID_CM } from "../size/paper.ts";
 /** The least opacity of Grid, in percent. */
 export const OPACITY_MIN = 10;
 
+/** The fewest and the most paint mixes of Shapes (the range the core accepts). */
+export const MIXES_MIN = 4;
+export const MIXES_MAX = 24;
+
 /** The base: the bare photo, Values or Shapes. */
 export const BASES = [
 	{ id: "photo", label: "Photo" },
@@ -42,7 +46,13 @@ const lookSchema = group({
 		preset: int(1, 0, VALUES_GRAY),
 		detail: int(50, 0, 100),
 	}),
-	shapes: group({ step: int(3, 0, 3), detail: int(50, 0, 100) }),
+	// An old save with `step` (the paint steps, cut 2026-11-30) still loads: the key is dropped.
+	shapes: group({
+		detail: int(50, 0, 100),
+		mixes: int(12, MIXES_MIN, MIXES_MAX),
+		/** Mix numbers on the shapes. Only hides the overlay: no redraw. */
+		numbers: flag(true),
+	}),
 	grid: group({
 		on: flag(false),
 		opacity: int(100, OPACITY_MIN, 100),

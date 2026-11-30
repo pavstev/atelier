@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { errText } from "@/lib/util";
 import type { Call, Rgb } from "./calls";
 import { draw, WORK_LONG_SIDE } from "./coreClient";
-import type { DrawExtras } from "./messages";
+import type { Anchor, DrawExtras } from "./messages";
 
 const SETTLE_MS = 250;
 
@@ -46,9 +46,9 @@ function useOne(
 		const timer = setTimeout(
 			() => {
 				draw(photo, c, WORK_LONG_SIDE, () => live)
-					.then(({ layer: image, tones }) => {
+					.then(({ layer: image, tones, anchors }) => {
 						if (!live) return;
-						setDone({ photo, layer: c.layer, image, tones });
+						setDone({ photo, layer: c.layer, image, tones, anchors });
 						drawn();
 					})
 					.catch((e: unknown) => {
@@ -64,18 +64,23 @@ function useOne(
 	}, [photo, key]);
 
 	// The last picture stays while the next one draws, so a layer never blinks out on a knob. The
-	// legend tones of another kind of base (Values after Shapes) do not: they would be read as the
-	// new kind's tones or piles.
+	// legend tones and anchors of another kind of base (Values after Shapes) do not: they would be
+	// read as the new kind's tones or mixes.
 	if (key === "" || done?.photo !== photo) return null;
 	const same = call !== null && done.layer === call.layer;
-	return { image: done.image, tones: same ? done.tones : undefined };
+	return {
+		image: done.image,
+		tones: same ? done.tones : undefined,
+		anchors: same ? done.anchors : undefined,
+	};
 }
 
 type Pictures = Record<Slot, ImageData | null>;
 
 /**
  * The pictures of the base and Grid; a null call is off. `tones` are the Values tones
- * or the Shapes piles, darkest first, when the base is drawn.
+ * or the Shapes mixes, darkest first, when the base is drawn. `anchors` are the Shapes numbers
+ * (points in the base picture), null for the other bases.
  */
 export function useLayers(
 	photo: ImageData | null,
@@ -85,6 +90,7 @@ export function useLayers(
 ): {
 	pictures: Pictures;
 	tones: Rgb[] | null;
+	anchors: Anchor[] | null;
 } {
 	const base = useOne(photo, calls.base, onDone, onError);
 	const grid = useOne(photo, calls.grid, onDone, onError);
@@ -94,5 +100,6 @@ export function useLayers(
 			grid: grid?.image ?? null,
 		},
 		tones: base?.tones ?? null,
+		anchors: base?.anchors ?? null,
 	};
 }
