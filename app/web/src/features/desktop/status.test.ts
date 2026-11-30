@@ -16,20 +16,10 @@ import {
 	toggleTimer,
 } from "./status.ts";
 
-test("the pill shows only in the Mac app, in full screen, with the panel collapsed", () => {
-	assert.equal(statusVisible({ mac: true, full: true, collapsed: true }), true);
-	assert.equal(
-		statusVisible({ mac: false, full: true, collapsed: true }),
-		false,
-	);
-	assert.equal(
-		statusVisible({ mac: true, full: false, collapsed: true }),
-		false,
-	);
-	assert.equal(
-		statusVisible({ mac: true, full: true, collapsed: false }),
-		false,
-	);
+test("the pill shows only in the Mac app, in full screen, with the panel open or not", () => {
+	assert.equal(statusVisible({ mac: true, full: true }), true);
+	assert.equal(statusVisible({ mac: false, full: true }), false);
+	assert.equal(statusVisible({ mac: true, full: false }), false);
 });
 
 test("the timer text is mm:ss, and h:mm:ss from one hour", () => {

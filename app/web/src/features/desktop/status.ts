@@ -1,12 +1,9 @@
 // The plain functions behind the Mac app status pill: when it shows, the timer, the clock and date
 // text, and the battery text parse. No React, no DOM, so a plain test covers them.
 
-/** The pill shows only in the Mac app, in full screen, with the side panel collapsed. */
-export const statusVisible = (s: {
-	mac: boolean;
-	full: boolean;
-	collapsed: boolean;
-}): boolean => s.mac && s.full && s.collapsed;
+/** The pill shows only in the Mac app, in full screen, whether the side panel is open or not. */
+export const statusVisible = (s: { mac: boolean; full: boolean }): boolean =>
+	s.mac && s.full;
 
 /** A timer: the time kept so far, and when it was last started (null while paused). */
 export type Timer = { base: number; since: number | null };

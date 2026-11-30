@@ -553,6 +553,63 @@ test("test_my_paints_menu_saves_the_choice_and_the_card_lists_those_paints", asy
 	await expect(page.getByTestId("paints-count")).toContainText("4 more paints");
 });
 
+test("test_a_held_card_docks_at_the_bottom_right_and_never_covers_the_bar_or_the_legend", async ({
+	studio,
+}) => {
+	const { page } = studio;
+	// 768 px is the narrowest window the app is made for; the others are an iPad, a laptop, a desktop
+	for (const [w, h] of [
+		[768, 800],
+		[1024, 768],
+		[1440, 900],
+		[1920, 1080],
+	] as const) {
+		await page.setViewportSize({ width: w, height: h });
+		if (w === 768) {
+			await studio.openSynthetic(240, 320, "dock.png");
+			await studio.base("values");
+			await page.keyboard.press("Escape");
+			await page.getByTestId("tool-picker").click();
+		}
+		const stage = await box(page, "stage");
+		await page.mouse.click(
+			stage.x + stage.width / 2,
+			stage.y + stage.height / 3,
+		);
+		const card = page.getByTestId("picker-card");
+		await expect(card).toHaveAttribute("data-pinned", "true");
+		// the dock settles after the resize
+		await expect
+			.poll(async () => {
+				const c = await box(page, "picker-card");
+				return Math.round(stage.x + stage.width - (c.x + c.width));
+			})
+			.toBe(12);
+		const c = await box(page, "picker-card");
+		const bar = await box(page, "stage-bar");
+		const legend = await box(page, "legend-strip");
+		const hit = (a: typeof c, b: typeof c) =>
+			a.x < b.x + b.width &&
+			b.x < a.x + a.width &&
+			a.y < b.y + b.height &&
+			b.y < a.y + a.height;
+		const at = `${w}x${h}`;
+		// inside the stage, with the right gap, on the 4 px grid, and under the legend
+		expect(c.x, at).toBeGreaterThanOrEqual(stage.x);
+		expect(c.y, at).toBeGreaterThanOrEqual(stage.y);
+		expect(c.y + c.height, at).toBeLessThanOrEqual(stage.y + stage.height - 12);
+		expect(hit(c, bar), `${at} card over the bar`).toBe(false);
+		expect(hit(c, legend), `${at} card over the legend`).toBe(false);
+		expect(legend.y + legend.height, at).toBeLessThanOrEqual(c.y);
+		expect(Math.round(stage.y + stage.height - (c.y + c.height)) % 4, at).toBe(
+			0,
+		);
+		// let go: the next size holds a new one
+		await page.getByTestId("picker-close").click();
+		await expect(page.getByTestId("picker-close")).toHaveCount(0);
+	}
+});
+
 test("test_a_held_card_copies_lets_go_and_shows_the_munsell_value", async ({
 	studio,
 	context,

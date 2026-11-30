@@ -41,8 +41,11 @@ Left to right:
    reach the color). A ring on the photo shows the patch that is read. The patch is one fixed small
    area, so the color is the average light of a patch, as a painter judges it, and not one grain of
    the photo.
-   - **Hold a color.** A click or a tap holds the card at that spot (it stays there while you
-     zoom or move the photo). A held card has a **Copy** button (the recipe as text) and a **close**
+   - **Hold a color.** A click or a tap holds that color: a ring stays at the spot (it stays there
+     while you zoom or move the photo) and the card docks at the bottom right of the stage, 12 px
+     from the right edge and on the baseline of the bar. When the stage is too narrow for the card
+     and the bar side by side, it sits just above the bar. The [legend](#the-legend) ends above it.
+     A card that only follows the mouse stays by the mouse. A held card has a **Copy** button (the recipe as text) and a **close**
      button. Esc also lets go. A drag still moves the photo.
    - **Legend swatches.** Pressing a swatch of the [legend](#the-legend) holds that color in the same card.
      An open pop-up closes.
@@ -81,8 +84,9 @@ The bar is fixed at the bottom center of the stage.
 
 ### The legend
 
-With Values or Shapes as the base, a glass column of swatches sits along the right edge of the
-stage. It is the same in the browser and in the Mac app, and it has no button. With Values it
+With Values or Shapes as the base, a glass column of swatches sits at the top right of the
+stage, under the row of the install button and the Mac status pill. It scrolls when the stage is
+short: it ends above the bar row and above a held card. It is the same in the browser and in the Mac app, and it has no button. With Values it
 shows one swatch per tone with its Munsell value. With Shapes it shows one swatch per paint mix
 with its number, 1 to M, darkest first. The same numbers sit on the shapes. Pressing a swatch
 holds that color in the color picker card, and the column needs no pop-up open.

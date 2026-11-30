@@ -2,8 +2,10 @@
 // that is read, and a card follows the mouse: the color on the left (the top half is the photo, the
 // bottom half is what the recipe makes) and, on the right, how many parts of each of "my paints"
 // (`paintbox.ts`, `PaintsMenu.tsx`) to mix for it.
-// A click or a tap holds the card at that spot of the photo (it stays there while you zoom or move
-// the photo). A held card is a real control: copy the recipe, let it go. The card also shows the
+// A click or a tap holds that color: the ring stays at the spot of the photo (it stays there while
+// you zoom or move the photo) and the card docks at the bottom right of the stage, on the baseline of
+// the bar, or above the bar when the stage is too narrow for both side by side; the legend column
+// ends above it. A held card is a real control: copy the recipe, let it go. The card also shows the
 // Munsell value (V0 to V10) of the color. The recipe is in whole parts. A held skin color also shows
 // its skin string (a warm and a cool mix), and every held card says that acrylic dries darker. Esc
 // lets it go. A swatch of the Values or Shapes legend holds its color in the card too.
@@ -50,6 +52,15 @@ const CARD_H = 290;
 const EDGE = 4;
 /** The gap between the cursor and the card, in px. */
 const GAP = 18;
+/** A held card docks at the bottom right of the stage: this far from the right edge (the edge of the
+ * legend column and the status pill) and from the bottom (the baseline of the bar), in px. */
+const DOCK_RIGHT = 12;
+const DOCK_BOTTOM = 20;
+/** The gap between a docked card and the bar when it sits above the bar, and the legend column, px. */
+const DOCK_GAP = 12;
+/** The room a docked card leaves above it, in px: the pill row (52), the shortest legend column
+ * (64) and a gap. */
+const ABOVE_DOCK = 128;
 /** A key step of the probe, in px; with Shift the big one. */
 const KEY_STEP = 6;
 const KEY_BIG = 30;
@@ -111,6 +122,9 @@ export default function Picker(p: {
 	const [focused, setFocused] = useState(false);
 	const [copied, setCopied] = useState<"yes" | "no" | null>(null);
 	const [cardH, setCardH] = useState(CARD_H);
+	// how far a docked card sits from the bottom: above the bar when the two would overlap
+	const [dockBottom, setDockBottom] = useState(DOCK_BOTTOM);
+	const [, setSized] = useState(0);
 
 	const radius = () => PATCH_PX / view.zoom;
 	const toPhoto = (s: Spot): Spot => ({
@@ -256,9 +270,44 @@ export default function Picker(p: {
 		const h = card.current?.offsetHeight;
 		if (h && h !== cardH) setCardH(h);
 	});
+	// a window or stage resize moves the bar: measure again
+	useEffect(() => {
+		const el = box.current;
+		if (!el) return;
+		const watch = new ResizeObserver(() => setSized((n) => n + 1));
+		watch.observe(el);
+		return () => watch.disconnect();
+	}, [box]);
+	// a held card sits at the bottom right, on the baseline of the bar; when the bar reaches under
+	// it (a narrow stage) it sits a gap above the bar instead, so it never covers the bar
+	const docked = pinned && color !== null;
+	useLayoutEffect(() => {
+		const el = box.current;
+		const bar = document.querySelector('[data-testid="stage-bar"]');
+		let next = DOCK_BOTTOM;
+		if (docked && el && bar) {
+			const r = el.getBoundingClientRect();
+			const b = bar.getBoundingClientRect();
+			const cardLeft = r.right - DOCK_RIGHT - CARD_W;
+			if (b.right + DOCK_GAP > cardLeft && b.left < r.right)
+				next = Math.ceil((r.bottom - b.top + DOCK_GAP) / 4) * 4;
+		}
+		if (next !== dockBottom) setDockBottom(next);
+	});
+	// the legend column ends above a docked card (`--dock-h`, read by `LegendStrip.tsx`)
+	const reserve = docked ? dockBottom + cardH + DOCK_GAP : 0;
+	useLayoutEffect(() => {
+		const area = box.current?.closest<HTMLElement>("[data-stage-area]");
+		if (!area) return;
+		if (reserve > 0) area.style.setProperty("--dock-h", `${reserve}px`);
+		else area.style.removeProperty("--dock-h");
+		return () => {
+			area.style.removeProperty("--dock-h");
+		};
+	}, [box, reserve]);
 	const room = box.current;
 	let style: React.CSSProperties | null = null;
-	if (fixed) style = { right: 12, top: 12 };
+	if (docked) style = { right: DOCK_RIGHT, bottom: dockBottom };
 	else if (at) {
 		const left =
 			room && at.x + GAP + CARD_W > room.clientWidth
@@ -272,7 +321,9 @@ export default function Picker(p: {
 	}
 	// a stage shorter than the card: the card scrolls and never leaves the stage
 	if (style && room)
-		style.maxHeight = room.clientHeight - (fixed ? 12 : EDGE) - EDGE;
+		style.maxHeight = docked
+			? Math.max(160, room.clientHeight - dockBottom - ABOVE_DOCK)
+			: room.clientHeight - EDGE - EDGE;
 
 	const copy = async () => {
 		try {

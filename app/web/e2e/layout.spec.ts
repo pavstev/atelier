@@ -410,16 +410,15 @@ test("test_legend_column_shows_without_a_card_and_add_photo_shows_when_the_panel
 	const strip = await box(page, "legend-strip");
 	const bar = await box(page, "stage-bar");
 	const stage = await box(page, "stage");
-	// the legend is a column at the right edge of the stage, centered up and down, never over the bar
+	// the legend is a column at the top right of the stage, under the pill row, never over the bar
 	expect(strip.x + strip.width).toBeLessThanOrEqual(
 		stage.x + stage.width + 0.5,
 	);
 	expect(stage.x + stage.width - (strip.x + strip.width)).toBeLessThan(24);
 	expect(strip.height).toBeGreaterThan(strip.width);
 	expect(strip.y + strip.height).toBeLessThanOrEqual(bar.y + 1);
-	expect(
-		Math.abs(strip.y + strip.height / 2 - (stage.y + stage.height / 2)),
-	).toBeLessThan(4);
+	// 12 px, the 28 px pill row and 12 px: the column starts 52 px under the top of the stage
+	expect(Math.abs(strip.y - (stage.y + 52))).toBeLessThan(2);
 	// the legend has no button in the bar
 	await expect(page.getByTestId("tool-legend")).toHaveCount(0);
 	// the panel is shown: no add photo button on the stage

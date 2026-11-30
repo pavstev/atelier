@@ -48,10 +48,13 @@ How the Atelier web app looks and behaves, as rules. What each control does is i
   lines split the groups. The bar does not move.
 - **Pop-up cards.** A bar button opens its card above the button. One card is open at a time. A
   second press, Esc or a press outside closes it. A drag on the photo pans and keeps the card open.
-- **The legend** is a glass column of swatches along the right edge of the stage, the same in the
-  browser and in the Mac app. It has no button. It shows the legend of Values (the Munsell value of
+- **The legend** is a glass column of swatches at the top right of the stage, 52 px from the top
+  (under the status pill row), 12 px from the right edge, the same in the browser and in the Mac
+  app. It ends above the bar row, and above a held picker card (`--dock-h`). It has no button. It shows the legend of Values (the Munsell value of
   each tone) or Shapes (the number of each mix, 1 to M, darkest first). A swatch press holds its
-  color in the picker card.
+  color in the picker card. A held card docks at the bottom right of the stage (right 12 px, bottom
+  20 px like the bar, or a 12 px gap above the bar when the two would overlap), and never covers
+  the bar or the legend.
 - **The grid labels** are an overlay in the stage, in screen space: letters across the top edge and
   numbers down the left edge of the shown picture. They follow zoom and pan, take no pointer events
   and hide when a square is under 24 screen px.
@@ -62,9 +65,9 @@ How the Atelier web app looks and behaves, as rules. What each control does is i
   its shape is smaller on screen than 60 % of the text height. The legend uses the same numbers.
   They are the only overlay besides the grid labels; there is no outline view.
 - **The status pill** (Mac app only) is a small glass pill at the top right of the window, shown only
-  in full screen with the side panel collapsed, where the macOS menu bar is hidden. Left to right: a
+  in full screen (the side panel open or hidden), where the macOS menu bar is hidden. Left to right: a
   painting timer (click starts and pauses, double click resets), the date, the time (24 h) and the
-  battery (left out on a Mac without one). It sits above the legend column and takes the mouse
+  battery (left out on a Mac without one). It sits above the legend column (which starts below it) and takes the mouse
   only on the timer. Its id is `status-pill`. See [docs/development/mac-app.md](docs/development/mac-app.md).
 - **Fixed layer order**, bottom first: one base, then Grid.
 

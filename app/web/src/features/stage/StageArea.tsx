@@ -108,6 +108,7 @@ export default function StageArea(p: {
 	return (
 		<main className="flex min-w-0 flex-1 flex-col">
 			<div
+				data-stage-area
 				// the free stage starts right of the open panel (a wide window)
 				className={`@container relative min-h-0 flex-1 ${
 					layout.panels.left

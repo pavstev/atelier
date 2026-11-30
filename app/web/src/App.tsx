@@ -136,8 +136,8 @@ export default function App() {
 			<div className="fixed top-3 right-3 z-(--z-banner)">
 				<InstallButton />
 			</div>
-			{/* the Mac app, full screen, panel collapsed: timer, date, time, battery */}
-			<StatusPill panelCollapsed={layout.panels.left} />
+			{/* the Mac app, full screen: timer, date, time, battery */}
+			<StatusPill />
 			<input
 				ref={input}
 				type="file"

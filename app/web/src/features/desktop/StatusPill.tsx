@@ -1,6 +1,7 @@
 // The status pill of the Mac app: a small glass pill at the top right with a painting timer (click
 // starts and pauses, double click resets), the date, the time and the battery. It shows only in the
-// Mac app, in full screen, with the side panel collapsed (`status.ts`). It stays mounted while
+// Mac app, in full screen, with the side panel open or hidden (`status.ts`). The legend column sits
+// below it (`LegendStrip.tsx`). It stays mounted while
 // hidden, so the timer keeps its value. It takes the mouse only on the timer.
 import { useState } from "react";
 import {
@@ -77,10 +78,10 @@ function BatteryIcon(p: { battery: Battery }) {
 	);
 }
 
-export default function StatusPill(p: { panelCollapsed: boolean }) {
+export default function StatusPill() {
 	const mac = isMacApp();
 	const full = useFullScreen();
-	const show = statusVisible({ mac, full, collapsed: p.panelCollapsed });
+	const show = statusVisible({ mac, full });
 	const [timer, setTimer] = useState(TIMER_START);
 	const running = timer.since !== null;
 	const now = useNow(show, running);

@@ -34,7 +34,7 @@ guesses from the window size. The block "The Mac app (Tauri)" at the end of
 ## The status pill
 
 In full screen the macOS menu bar is hidden, so the app shows its own small pill at the top right,
-only when the side panel is collapsed. It holds a painting timer (click starts and pauses, double
+whether the side panel is open or hidden. It holds a painting timer (click starts and pauses, double
 click resets), the date, the time and the battery. The page code is `app/web/src/features/desktop/`.
 
 - Full screen comes from the `data-full` attribute above. The pill never shows in the browser or the PWA.
