@@ -13,6 +13,8 @@ export const KEYS = {
 	views: "atelier-web-views",
 	/** The paper or canvas chosen for each photo (Size tool): a map photo id -> choice. */
 	sizes: "atelier-web-sizes",
+	/** The paints the painter owns (the My paints menu): a list of paint ids. */
+	paints: "atelier-web-paints",
 	/** Stored files that no photo of the list owned, and when they were first seen so (`store/orphans.ts`). */
 	orphans: "atelier-web-orphans",
 } as const;

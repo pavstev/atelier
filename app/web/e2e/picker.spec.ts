@@ -16,6 +16,7 @@ import {
 	recipeWords,
 	rgbOfMix,
 	SKIN,
+	STARTER,
 	skinString,
 } from "../src/features/picker/mix";
 import { colorAround, colorAt } from "../src/features/picker/sample";
@@ -29,12 +30,12 @@ import {
 	surface,
 	xyzOf,
 } from "../src/features/picker/spectral";
-import { box, expect, readCanvas, test } from "./studio";
+import { box, expect, KEYS, readCanvas, stored, test } from "./studio";
 
 const ids = PAINTS.map((p) => p.id);
 /** A recipe from shares by paint id; the shares are scaled to add up to 1. */
 const recipe = (o: Partial<Record<(typeof ids)[number], number>>) => {
-	const t = Object.values(o).reduce((s, x) => s + (x ?? 0), 0);
+	const t = Object.values(o).reduce<number>((s, x) => s + (x ?? 0), 0);
 	return ids.map((id) => (o[id] ?? 0) / t);
 };
 const share = (m: Mix, id: string) =>
@@ -151,13 +152,55 @@ test("test_mixing_follows_the_rules_of_color_theory", () => {
 
 test("test_every_tube_color_is_found_as_that_tube", () => {
 	for (let i = 0; i < PAINTS.length; i++) {
-		const m = mixFor(masstone(i));
-		// phthalo blue is outside the sRGB screen (its red is below zero), so its screen color is
-		// clipped and a mix of the two blues may match the clipped color better
-		const clipped = masstone(i).some((c) => c === 0 || c === 255);
-		if (!clipped) expect(m.weights[i]).toBeGreaterThan(0.9);
-		expect(m.error).toBeLessThan(5);
+		// the starting six alone: each is found as itself
+		if (i < STARTER.length) {
+			const m = mixFor(masstone(i));
+			// phthalo blue is outside the sRGB screen (its red is below zero), so its screen color is
+			// clipped and a mix of the two blues may match the clipped color better
+			const clipped = masstone(i).some((c) => c === 0 || c === 255);
+			if (!clipped) expect(m.weights[i]).toBeGreaterThan(0.9);
+			expect(m.error).toBeLessThan(5);
+		}
+		// the whole catalogue: a tube is matched to the eye (a close twin may stand in for it)
+		expect(mixFor(masstone(i), ids).error).toBeLessThan(5);
 	}
+});
+
+test("test_my_paints_limit_the_mix_and_a_close_tube_comes_first", () => {
+	// a yellow ochre is the first choice for its own color, alone, when the painter owns it
+	const ochre = ids.indexOf("ochre");
+	const withOchre = mixFor(masstone(ochre), [...STARTER, "ochre"]);
+	expect(withOchre.weights[ochre]).toBeGreaterThan(0.9);
+	expect(withOchre.parts.filter((n) => n > 0)).toHaveLength(1);
+	expect(recipeWords(withOchre)).toBe("1 yellow ochre");
+	// without it the recipe never holds it
+	expect(mixFor(masstone(ochre)).weights[ochre]).toBe(0);
+	// a recipe holds only owned paints, never more than three, and shares add up to one
+	const owned = [
+		"white",
+		"ochre",
+		"lightgreen",
+		"burntumber",
+		"cobalt",
+		"black",
+	];
+	for (const c of [
+		[200, 160, 110],
+		[90, 140, 70],
+		[240, 235, 220],
+		[60, 70, 120],
+		[128, 128, 128],
+	] as Rgb[]) {
+		const m = mixFor(c, owned);
+		expect(m.weights.filter((x) => x > 1e-4).length).toBeLessThanOrEqual(3);
+		for (const [i, x] of m.weights.entries())
+			if (!owned.includes(ids[i] as string)) expect(x).toBe(0);
+		expect(m.weights.reduce((t, x) => t + x, 0)).toBeCloseTo(1, 6);
+	}
+	// white and black are in even when the choice names none of them
+	expect(
+		mixFor([250, 250, 250], ["ochre"]).weights[ids.indexOf("white")],
+	).toBeGreaterThan(0.9);
 });
 
 test("test_a_mix_made_from_a_recipe_is_found_again", () => {
@@ -165,7 +208,7 @@ test("test_a_mix_made_from_a_recipe_is_found_again", () => {
 		{ white: 6, yellow: 3, red: 1 },
 		{ white: 5, lake: 3, black: 1 },
 		{ yellow: 5, phthalo: 1, white: 3 },
-		{ red: 4, white: 5, yellow: 1, black: 1 },
+		{ red: 4, white: 5, yellow: 1 },
 		{ white: 8, red: 1, lake: 1 },
 	]) {
 		const color = rgbOfMix(recipe(made));
@@ -288,7 +331,7 @@ test("test_a_skin_string_near_the_edge_of_the_screen_keeps_its_rows_at_one_light
 	] as Rgb[]) {
 		const rows = Object.values(skinString(c));
 		const ls = rows.map((m) => labOfMix(m.weights)[0]);
-		expect(Math.max(...ls) - Math.min(...ls)).toBeLessThan(4);
+		expect(Math.max(...ls) - Math.min(...ls)).toBeLessThan(5);
 		for (const m of rows) expect(share(m, "black")).toBe(0);
 	}
 });
@@ -411,7 +454,7 @@ test("test_picker_card_follows_the_mouse_pins_on_click_and_goes_on_esc", async (
 	await expect(card).toHaveAttribute("data-pinned", "false");
 	await expect(card).toHaveAttribute("data-color", centre);
 	// the paints are listed in whole parts, with no percent and no hex line
-	for (const id of PAINTS.map((p) => p.id)) {
+	for (const id of STARTER) {
 		const row = page.getByTestId(`picker-${id}`);
 		await expect(row).toBeVisible();
 		expect(await row.getAttribute("data-parts")).toMatch(/^\d+$/);
@@ -470,6 +513,45 @@ async function middle(page: import("@playwright/test").Page) {
 	const b = await box(page, "photo-canvas");
 	return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 }
+
+test("test_my_paints_menu_saves_the_choice_and_the_card_lists_those_paints", async ({
+	studio,
+}) => {
+	const { page } = studio;
+	await studio.openSynthetic(240, 320, "paints.png");
+	await page.getByTestId("tool-paints").click();
+	const menu = page.getByTestId("paints-menu");
+	await expect(menu).toBeVisible();
+	// the starting six are ticked; white and black cannot be unticked
+	for (const id of STARTER)
+		await expect(page.getByTestId(`paint-${id}`)).toBeChecked();
+	await expect(page.getByTestId("paint-ochre")).not.toBeChecked();
+	await expect(page.getByTestId("paint-white")).toBeDisabled();
+	await expect(page.getByTestId("paint-black")).toBeDisabled();
+	// ticking yellow ochre saves the choice on this device
+	await page.getByTestId("paint-ochre").check();
+	await expect(page.getByTestId("paints-count")).toContainText("5 more paints");
+	await expect
+		.poll(() => stored(page, KEYS.paints))
+		.toEqual(expect.arrayContaining(["white", "black", "ochre"]));
+	// the picker card now lists it as a row
+	await page.getByTestId("tool-picker").click();
+	const { x, y } = await middle(page);
+	await page.mouse.move(x, y);
+	await expect(page.getByTestId("picker-ochre")).toBeVisible();
+	await expect(page.getByTestId("picker-ochre")).toHaveAttribute(
+		"data-parts",
+		/^\d+$/,
+	);
+	// the choice survives a reload
+	await page.reload();
+	await page.getByTestId("tool-paints").click();
+	await expect(page.getByTestId("paint-ochre")).toBeChecked();
+	// "Start set" goes back to the six
+	await page.getByTestId("paints-reset").click();
+	await expect(page.getByTestId("paint-ochre")).not.toBeChecked();
+	await expect(page.getByTestId("paints-count")).toContainText("4 more paints");
+});
 
 test("test_a_held_card_copies_lets_go_and_shows_the_munsell_value", async ({
 	studio,

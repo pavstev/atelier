@@ -34,9 +34,9 @@ Left to right:
    follows the mouse over the photo. It reads the picture you see now, so it works in Photo, Values
    and Shapes, with the Grid over them. On the left of the card is the color (the top
    half is the photo, the bottom half is what the recipe makes), with its Munsell
-   value (for example V5). On the right is how much white,
-   yellow, red, lake blue, phthalo blue and black to mix for it, as small whole
-   parts (the Parts line), with "a touch of" for a strong paint in a tiny share. The label says "same to the eye"
+   value (for example V5). On the right is how much of each of [your paints](#my-paints) to mix
+   for it (the starting six are white, yellow, red, lake blue, phthalo blue and black), as small
+   whole parts (the Parts line), with "a touch of" for a strong paint in a tiny share. The label says "same to the eye"
    (a CIEDE2000 difference under 1), "close match" (under 3) or "nearest mix" (your paints cannot
    reach the color). A ring on the photo shows the patch that is read. The patch is one fixed small
    area, so the color is the average light of a patch, as a painter judges it, and not one grain of
@@ -70,6 +70,12 @@ Left to right:
    - The spectra are typical shapes of each pigment, not measurements of your tubes, so the recipe
      is a good start and not a promise. Test it on your palette. The paints are in `PAINTS` in
      `app/web/src/features/picker/paints.ts`.
+   - **My paints.** The palette button next to the pipette opens a card with about 28 common
+     acrylic tubes in families (yellows, earths, blues, greens and more), each with its color and a
+     checkbox. Tick the tubes you own. The recipe then uses only those, with at most three paints
+     (a skin color may use four). A tube that is close to the color comes first (yellow ochre for a
+     tan), because a recipe with fewer paints costs less. White and black are always on. "Start set"
+     goes back to the six. The choice is saved on this device and nothing leaves it.
 
 The bar is fixed at the bottom center of the stage.
 

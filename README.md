@@ -60,7 +60,7 @@ The bottom bar holds everything.
 | **Base** | Photo, Values or Shapes. |
 | **Grid** | Turn the see-through grid on and set it, and pick your paper or canvas, so the squares are whole cm on it. One card opens at a time; `Esc` closes it. |
 | **Zoom** | Fit, 100% or 200%. A double click toggles Fit and 100%. |
-| **Color picker** | Point at the photo to get a mix of your six paints for that color. |
+| **Color picker** | Point at the photo to get a mix of your paints for that color (you tick the tubes you own). |
 | `[` | Hide or show the photo list. |
 
 Every control, one by one: [docs/web-app.md](docs/web-app.md).

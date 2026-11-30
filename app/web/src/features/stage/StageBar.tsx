@@ -1,20 +1,32 @@
 // The bar at the bottom center of the stage, left to right: See photo (a tap keeps the bare photo on
 // and lights the button, a press over 300 ms peeks while held) | Base and Grid (Grid
 // is a split button: the main part switches the layer, the chevron opens its card; the Grid card also
-// holds the paper, `features/size`) | the zoom button | the color picker toggle. A tool button opens
-// its controls in a card over the bar one card at a time.
+// holds the paper, `features/size`) | the zoom button | the color picker toggle and My paints. A tool
+// button opens its controls in a card over the bar one card at a time.
 // The picker has no card: it is a toggle, and its mix card follows the mouse over the photo
-// (`features/picker`). The zoom button shows the zoom now; its menu has Fit, 100% and 200%.
+// (`features/picker`). My paints (a palette button next to it) opens a card where the painter ticks the
+// tubes they own; the picker mixes only from those. The zoom button shows the zoom now; its menu has Fit, 100% and 200%.
 // The bar is fixed at the bottom center of the free stage (the stage right of the open panel).
 import { Button, Dropdown, Label } from "@heroui/react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+	lazy,
+	Suspense,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
 import type { SizeState } from "@/features/size/useSize";
 import { type Look, STAGE_IDS, type StageId } from "@/features/tools/settings";
 import { ToolCard } from "@/features/tools/ToolCard";
 import { Icon, IconButton, type IconName, Tip } from "@/ui/icons";
+import { LoadBoundary } from "@/ui/LoadBoundary";
 import Popup from "./Popup";
 
-type Open = StageId | null;
+/** The card of My paints holds the paint catalogue, so it loads when it is first opened. */
+const PaintsMenu = lazy(() => import("@/features/picker/PaintsMenu"));
+
+type Open = StageId | "paints" | null;
 
 /** The icon of each base, so the Base button shows the base now on show. */
 const BASE_ICON: Record<Look["base"]["kind"], IconName> = {
@@ -231,6 +243,30 @@ export default function StageBar(p: {
 						p.onPicking(!p.picking);
 					}}
 				/>
+				<Popup
+					id="paints"
+					title="My paints"
+					open={open === "paints"}
+					onOpenChange={(o) => {
+						setOpen(o ? "paints" : open === "paints" ? null : open);
+					}}
+					button={{
+						icon: "palette",
+						label: "My paints",
+						tip: "My paints: the tubes the color picker mixes from",
+						testid: "tool-paints",
+					}}
+				>
+					<LoadBoundary>
+						<Suspense
+							fallback={
+								<p className="p-2 text-xs text-muted">Loading paints…</p>
+							}
+						>
+							<PaintsMenu />
+						</Suspense>
+					</LoadBoundary>
+				</Popup>
 			</div>
 		</div>
 	);

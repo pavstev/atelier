@@ -44,7 +44,7 @@ How the Atelier web app looks and behaves, as rules. What each control does is i
   sits on the panel. With the panel hidden it is the whole window. The panel's right edge plus its gap is
   `--free-left`, set in `StageArea.tsx`.
 - **The bottom bar** sits at the bottom center of the free stage and shows only while a photo is
-  open. Left to right: See photo | Base, Grid | Zoom | Color picker. Thin
+  open. Left to right: See photo | Base, Grid | Zoom | Color picker, My paints. Thin
   lines split the groups. The bar does not move.
 - **Pop-up cards.** A bar button opens its card above the button. One card is open at a time. A
   second press, Esc or a press outside closes it. A drag on the photo pans and keeps the card open.
@@ -77,7 +77,9 @@ How the Atelier web app looks and behaves, as rules. What each control does is i
   `aria-pressed`.
 - **The zoom menu** holds Fit, 100% and 200%, and shows the zoom now on its button.
 - **A blocked button** stays visible, dimmed, with a tip that says why.
-- **Toggles without a card**: See photo and the color picker.
+- **Toggles without a card**: See photo and the color picker. **My paints** (`tool-paints`) is a
+  plain button with a card: a checkbox list of paint tubes (`paint-<id>`), `paints-reset`,
+  `paints-count`. White and black are ticked and disabled.
 
 ## Inside a card
 

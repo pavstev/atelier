@@ -57,11 +57,12 @@ and what stays out.
 | Date | What came back | What stays out |
 |---|---|---|
 | 2026-11-06 | Three shortcuts: hold Space to see the photo, the arrow keys move the photo, `[` hides the side panel. (The arrow keys were cut again 2026-11-28; Space and `[` stay.) | Every other shortcut. |
-| 2026-11-13 | A color picker in the bottom bar. It reads the shown picture and gives a mix of white, yellow, red, lake blue, phthalo blue and black (`app/web/src/features/picker/`). | Mixbox, a color list, a color picker panel. |
+| 2026-11-13 | A color picker in the bottom bar. It reads the shown picture and gives a mix of white, yellow, red, lake blue, phthalo blue and black (`app/web/src/features/picker/`). | Mixbox, a color picker panel. |
 | 2026-11-14 | (Cut again 2026-11-28.) Pencil, as a Base choice: the photo as a gray picture in the tones of the graphite grades 4H to 9B (`crates/atelier-core/src/pencil/`). Its looks: Tone, Drawing, Hatch, By pencil. Hatch is a texture of the tone; By pencil is a view of the tone by pencil. | The old Line drawing and Pencil model tools, the Stroke order, a Sketch look inside Pencil. |
 | 2026-11-23 | (Cut again 2026-11-28 with Edges.) Sketch, as a fourth Edges mode: the Lines chains drawn as graphite strokes (`crates/atelier-core/src/edges/trace/sketch.rs`). | The old Sketch look of Pencil, a Looseness knob, a hatch angle for Edges. |
 | 2026-11-17 | The PWA (dropped 2026-11-06): an offline service worker, install, Open with (`app/web/src/sw/`, `app/web/src/pwa/`). The worker never touches a photo or a model. | Push and sync, the Share target (cut 2026-11-28). |
 | 2026-11-17 | The paper frame: the Paper tool (once called Size) (`app/web/src/features/size/`). It picks a paper or canvas and can cut the photo to its shape. Since 2026-11-28 it is a block of the Grid card, not a bar button. | The old canvas sizes, the materials, the 18 x 24 cm idea as a workspace. |
+| 2026-11-30 | A paint list: the My paints menu (a bottom bar button) of about 28 common acrylic tubes, ticked by the owner; the color picker mixes only from those (`app/web/src/features/picker/paintbox.ts`, `PaintsMenu.tsx`). The owner asked for it. | A paint list by brand, mixing from unticked paints, white or black switched off. |
 | 2026-11-24 | A Mac app: a Tauri window around the web app (`app/desktop/`, [docs/development/mac-app.md](docs/development/mac-app.md)), with a see-through sidebar and no title bar. | The native Swift app, a second UI, Mac-only features beyond the window. |
 
 ### Dropped

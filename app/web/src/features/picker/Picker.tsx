@@ -1,6 +1,7 @@
 // The color picker over the stage. While it is on, the cursor is a crosshair, a ring shows the area
 // that is read, and a card follows the mouse: the color on the left (the top half is the photo, the
-// bottom half is what the recipe makes) and, on the right, how many parts of each paint to mix for it.
+// bottom half is what the recipe makes) and, on the right, how many parts of each of "my paints"
+// (`paintbox.ts`, `PaintsMenu.tsx`) to mix for it.
 // A click or a tap holds the card at that spot of the photo (it stays there while you zoom or move
 // the photo). A held card is a real control: copy the recipe, let it go. The card also shows the
 // Munsell value (V0 to V10) of the color. The recipe is in whole parts. A held skin color also shows
@@ -32,6 +33,7 @@ import {
 	type SkinString,
 	skinString,
 } from "./mix";
+import { useMyPaints } from "./paintbox";
 import { colorAround } from "./sample";
 
 /** A color held from outside the photo (a legend swatch), with its name for the card. */
@@ -100,6 +102,8 @@ export default function Picker(p: {
 }) {
 	const { box, photo, layers, hold, view, fixed, onFixed } = p;
 	const helpId = useId();
+	// the paints the painter owns ("My paints"): the recipe uses only these
+	const mine = useMyPaints();
 	const card = useRef<HTMLDivElement>(null);
 	// the mouse or the keyboard probe, in px from the top left of the box
 	const [mouse, setMouse] = useState<Spot | null>(null);
@@ -240,10 +244,10 @@ export default function Picker(p: {
 		at = mouse;
 		ring = PATCH_PX;
 	}
-	const mix = color ? mixFor(color) : null;
+	const mix = color ? mixFor(color, mine) : null;
 	const pinned = pin !== null || fixed !== null;
 	// a held skin color also has its skin string (the memory in `mix.ts` keeps it between renders)
-	const skin = pinned && color && mix?.skin ? skinString(color) : null;
+	const skin = pinned && color && mix?.skin ? skinString(color, mine) : null;
 	const summary =
 		pinned && color && mix ? heldWords(title, color, mix, skin) : "";
 
@@ -315,6 +319,7 @@ export default function Picker(p: {
 					ref={card}
 					color={color}
 					mix={mix}
+					mine={mine}
 					skin={skin}
 					pinned={pinned}
 					title={title}
@@ -335,6 +340,8 @@ function Card(p: {
 	ref: RefObject<HTMLDivElement | null>;
 	color: Rgb;
 	mix: Mix;
+	/** The ids of the paints the painter owns: the card lists these. */
+	mine: readonly string[];
 	/** The three skin mixes of a held skin color; null for any other card. */
 	skin: SkinString | null;
 	pinned: boolean;
@@ -345,11 +352,12 @@ function Card(p: {
 	onRelease: () => void;
 }) {
 	const { mix } = p;
-	const used = PAINTS.map((paint, i) => ({
-		paint,
-		dot: DOTS[i] as Rgb,
-		parts: mix.parts[i] ?? 0,
-	}));
+	// one row for each paint the painter owns, in catalogue order (the starting six: the six rows)
+	const used = PAINTS.flatMap((paint, i) =>
+		p.mine.includes(paint.id)
+			? [{ paint, dot: DOTS[i] as Rgb, parts: mix.parts[i] ?? 0 }]
+			: [],
+	);
 	// what the card says it measured: the paint mix, and how far off it is
 	const made = mix.result;
 	const off = mix.error;
