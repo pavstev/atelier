@@ -27,6 +27,9 @@ guesses from the window size. The block "The Mac app (Tauri)" at the end of
   and the stage starts right of it;
 - the photo list buttons sit in the top row of the panel, the logo is over the stage (at the left
   in full screen, where the window buttons are gone);
+- the top row drags the window, over the panel too. The order, low to high: the panel, the drag
+  strip, the photo list buttons. So the buttons get the click and the empty parts drag. The panel
+  resize handle sits at the left edge of the stage;
 - the legend is the same column at the right edge of the stage as in the browser (no button, no
   Mac-only branch);
 - the window remembers its size and place; the Tauri drop handler is off so the page takes drops.

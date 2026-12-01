@@ -48,6 +48,10 @@ times out.
 - A page patch a test needs (a full storage, for example) goes in with `page.addInitScript` as
   well as on the open page, so a reload does not drop it. Vite reloads the page when it finds a
   new dependency, and on a full HMR reload.
+- `hit.spec.ts` checks that every visible control can be pressed: nothing lies on top of it. It
+  walks the browser tab, the installed app with Window Controls Overlay and the Mac app (in a window
+  and in full screen, by a stand-in), the side panel open and hidden, four window sizes and the open
+  cards. Only an open pop-up may cover a control.
 - `smoke.spec.ts` checks that a layer draws. It runs on the dev server, on the built app
   (`PREVIEW=1`, with the real headers) and on a live site (`URL=...`).
 - Most specs open one real photo, `mona-lisa-2400.jpg`, read from `PHOTOS_DIR` (see "The test

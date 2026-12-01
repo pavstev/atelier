@@ -5,53 +5,7 @@
 // `matchMedia` report the mode, fires the change event and switches the `display-mode` media rules of
 // the style sheets on or off. The env() title bar values are then missing, so the CSS falls back to
 // a 3 rem bar.
-import type { Page } from "@playwright/test";
-import { box, expect, test } from "./studio";
-
-const STAND_IN = () => {
-	const orig = window.matchMedia.bind(window);
-	const WCO = "(display-mode: window-controls-overlay)";
-	const lists: Set<(e: unknown) => void>[] = [];
-	let on = false;
-	window.matchMedia = (q: string) => {
-		if (!q.includes(WCO)) return orig(q);
-		const listeners = new Set<(e: unknown) => void>();
-		lists.push(listeners);
-		return {
-			media: q,
-			get matches() {
-				return on && orig(q.replace(WCO, "all")).matches;
-			},
-			addEventListener: (_: string, f: (e: unknown) => void) =>
-				listeners.add(f),
-			removeEventListener: (_: string, f: (e: unknown) => void) =>
-				listeners.delete(f),
-		} as unknown as MediaQueryList;
-	};
-	const rules = () =>
-		[...document.styleSheets].flatMap((sheet) =>
-			[...sheet.cssRules].filter(
-				(r): r is CSSMediaRule =>
-					r instanceof CSSMediaRule &&
-					r.media.mediaText.includes("display-mode"),
-			),
-		);
-	// the rules are found once: while they are on their media text is "all"
-	const found = new Map<CSSMediaRule, string>();
-	(window as unknown as Record<string, unknown>).__wco = (v: boolean) => {
-		on = v;
-		if (found.size === 0)
-			for (const r of rules()) found.set(r, r.media.mediaText);
-		for (const [r, text] of found) r.media.mediaText = v ? "all" : text;
-		for (const set of lists) for (const f of set) f({});
-	};
-};
-
-async function overlay(page: Page, on: boolean) {
-	await page.evaluate((v) => {
-		(window as unknown as { __wco: (v: boolean) => void }).__wco(v);
-	}, on);
-}
+import { box, expect, overlay, STAND_IN, test } from "./studio";
 
 const BUTTONS = ["photo-add", "photo-search-toggle"];
 

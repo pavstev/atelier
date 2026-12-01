@@ -129,8 +129,13 @@ export default function App() {
 				/>
 				<span className="sr-only">Atelier</span>
 			</div>
-			{/* the title bar slot of an installed app: the photo buttons move in here (see index.css) */}
-			<div data-testid="titlebar-tools" className="titlebar-tools" />
+			{/* the title bar slot of an installed app: the photo buttons move in here (see index.css); in
+			the Mac app its empty part drags the window, like the strip under it */}
+			<div
+				data-testid="titlebar-tools"
+				data-tauri-drag-region
+				className="titlebar-tools"
+			/>
 			{/* the Mac app: a strip along the top edge that drags the window (index.css, Tauri) */}
 			<div data-tauri-drag-region className="mac-drag" />
 			<div className="fixed top-3 right-3 z-(--z-banner)">

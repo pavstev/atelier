@@ -282,7 +282,10 @@ aside.glass {
  * left edge, full height, a hairline on its right. The stage is solid and starts right of the panel.
  * The window buttons float at the top left, the photo list buttons (the slot
  * `[data-testid="titlebar-tools"]`) sit in the same row at the right end of the panel, and the
- * logo is centred over the stage. The top strip is see-through and only drags the window. */
+ * logo is centred over the stage. The top strip is see-through and only drags the window.
+ * The order, low to high: the panel, the strip, the slot. The strip lies over the top of the panel
+ * (its empty padding), so the whole top row drags; the slot lies over the strip, so its buttons get
+ * the click and its empty part drags too (`data-tauri-drag-region` on both, `App.tsx`). */
 .mac-drag {
 	display: none;
 }
@@ -321,7 +324,11 @@ html[data-shell="mac"] .mac-drag {
 	position: fixed;
 	inset: 0 0 auto 0;
 	height: var(--title-h);
-	z-index: 3;
+	z-index: calc(var(--z-panel) + 1);
+}
+/* The stage starts right of the panel here, so the resize handle sits at the stage's left edge. */
+html[data-shell="mac"] [data-testid="files-resize"] {
+	left: 0;
 }
 html[data-shell="mac"] [data-testid="logo"] {
 	top: calc((var(--title-h) - var(--logo-h)) / 2);
@@ -349,7 +356,7 @@ html[data-shell="mac"] .titlebar-tools {
 	height: var(--title-h);
 	left: 6rem;
 	right: calc(100vw - min(var(--left-w), 50vw));
-	z-index: 4;
+	z-index: calc(var(--z-panel) + 2);
 	display: flex;
 	align-items: center;
 	padding-right: calc(var(--panel-pad) + 1px);
