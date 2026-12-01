@@ -18,15 +18,15 @@ ad hoc only: no developer certificate, no notarization.
 
 `main.tsx` sets `data-shell="mac"` on `<html>` when Tauri is there (`__TAURI_INTERNALS__`) and
 `data-full` in full screen. Full screen is read from Tauri (`app.withGlobalTauri` is on, the capability
-has `core:window:allow-is-fullscreen`), on load and on every resize; without that API the page
+has `core:window:allow-is-fullscreen`), on load, on every resize and again 0.8 s after it (the macOS full screen move is animated); without that API the page
 guesses from the window size. The block "The Mac app (Tauri)" at the end of
 `app/web/src/styles/index.css` does the rest:
 
 - no title bar (`titleBarStyle: Overlay`); the window buttons float over the page;
 - a see-through window with the macOS sidebar material; the side panel is flush and full height
   and the stage starts right of it;
-- the photo list buttons sit in the top row of the panel, the logo is over the stage (at the left
-  in full screen, where the window buttons are gone);
+- the photo list buttons sit in the top row of the panel, the logo is in the middle of the stage,
+  in full screen too (macOS shows the window buttons there when the pointer reaches the top edge);
 - the top row drags the window, over the panel too. The order, low to high: the panel, the drag
   strip, the photo list buttons. So the buttons get the click and the empty parts drag. The panel
   resize handle sits at the left edge of the stage;

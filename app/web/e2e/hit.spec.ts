@@ -71,16 +71,21 @@ function covered(page: Page) {
 }
 
 /**
- * Every visible control that lies under the logo, or, in the Mac app in a window, under the window
- * buttons (red, yellow, green at the top left; `trafficLightPosition` in tauri.conf.json).
+ * Every visible control that lies under the logo, and, in the Mac app, every control and the logo
+ * under the window buttons (red, yellow, green at the top left; `trafficLightPosition` in
+ * tauri.conf.json). Full screen counts too: macOS shows the buttons when the pointer reaches the top.
  */
 function clashes(page: Page, mac: boolean) {
 	return page.evaluate((mac) => {
 		const keep: [string, DOMRect][] = [];
 		const logo = document.querySelector('[data-testid="logo"] svg');
-		if (logo) keep.push(["logo", logo.getBoundingClientRect()]);
-		if (mac) keep.push(["window buttons", new DOMRect(0, 0, 84, 44)]);
+		const mark = logo?.getBoundingClientRect();
+		if (mark) keep.push(["logo", mark]);
+		const lights = new DOMRect(0, 0, 84, 44);
+		if (mac) keep.push(["window buttons", lights]);
 		const bad: string[] = [];
+		if (mac && mark && mark.left < lights.right && mark.top < lights.bottom)
+			bad.push("the logo under the window buttons");
 		const SELECT =
 			'button, a[href], input:not([type="hidden"]):not([type="file"]), select, textarea, [role="button"], [role="slider"], [role="switch"], [role="checkbox"], [role="radio"], [role="menuitem"], [role="option"], [role="tab"]';
 		for (const el of document.querySelectorAll(SELECT)) {
@@ -170,7 +175,10 @@ for (const shell of SHELLS)
 					await page.waitForTimeout(300);
 					for (const b of await covered(page))
 						found.push(`${where} ${what}: ${b}`);
-					for (const b of await clashes(page, shell === "mac"))
+					for (const b of await clashes(
+						page,
+						shell === "mac" || shell === "mac-full",
+					))
 						found.push(`${where} ${what}: ${b}`);
 				};
 				await look("plain");
@@ -218,7 +226,10 @@ for (const shell of SHELLS)
 		);
 		await page.waitForTimeout(300);
 		for (const b of await covered(page)) found.push(`${shell} narrow: ${b}`);
-		for (const b of await clashes(page, shell === "mac"))
+		for (const b of await clashes(
+			page,
+			shell === "mac" || shell === "mac-full",
+		))
 			found.push(`${shell} narrow: ${b}`);
 		expect(found).toEqual([]);
 	});

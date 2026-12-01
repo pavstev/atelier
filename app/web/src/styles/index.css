@@ -282,7 +282,8 @@ aside.glass {
  * left edge, full height, a hairline on its right. The stage is solid and starts right of the panel.
  * The window buttons float at the top left, the photo list buttons (the slot
  * `[data-testid="titlebar-tools"]`) sit in the same row at the right end of the panel, and the
- * logo is centred over the stage. The top strip is see-through and only drags the window.
+ * logo is centred over the stage, in full screen too: there macOS shows the window buttons again
+ * when the pointer reaches the top edge, so the top left corner stays empty. The top strip is see-through and only drags the window.
  * The order, low to high: the panel, the strip, the slot. The strip lies over the top of the panel
  * (its empty padding), so the whole top row drags; the slot lies over the strip, so its buttons get
  * the click and its empty part drags too (`data-tauri-drag-region` on both, `App.tsx`). */
@@ -335,20 +336,9 @@ html[data-shell="mac"] [data-testid="logo"] {
 	left: 50%;
 	transform: translateX(-50%);
 }
-html[data-shell="mac"][data-full] [data-testid="logo"] {
-	left: 1rem;
-	transform: none;
-}
 html[data-shell="mac"]:has(aside[data-testid="files"][data-collapsed="false"])
 	[data-testid="logo"] {
 	left: calc(min(var(--left-w), 50vw) + (100vw - min(var(--left-w), 50vw)) / 2);
-}
-html[data-shell="mac"][data-full]:has(
-		aside[data-testid="files"][data-collapsed="false"]
-	)
-	[data-testid="logo"] {
-	left: 1rem;
-	transform: none;
 }
 html[data-shell="mac"] .titlebar-tools {
 	position: fixed;
