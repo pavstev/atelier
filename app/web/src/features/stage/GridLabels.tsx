@@ -1,7 +1,10 @@
 // The Grid labels: letters A, B, C ... across the top edge and numbers 1, 2, 3 ... down the left edge
 // of the shown picture, one per square. An overlay in screen space (it follows zoom and pan, takes no
 // pointer events and is not in the exported picture). The labels stay in view when the picture edge is
-// scrolled out, and they are hidden when a square is under `MIN_SQUARE` screen px.
+// scrolled out, and they are hidden when a square is under `MIN_SQUARE` screen px. They stay below the
+// title row of the Mac app and the installed app (`--stage-top-clear`, index.css), where the logo and
+// the window buttons are.
+import { useCallback, useState } from "react";
 import { columnLetters } from "./gridLetters";
 import type { View } from "./viewMath";
 
@@ -22,16 +25,33 @@ export default function GridLabels(p: {
 	milli: number;
 }) {
 	const { view: v, room } = p;
+	// the height of the title row over the stage, read from a probe sized by the CSS variable
+	const [clear, setClear] = useState(0);
+	const probe = useCallback((el: HTMLDivElement | null) => {
+		if (!el) return;
+		const measure = () => setClear(el.offsetHeight);
+		const watch = new ResizeObserver(measure);
+		watch.observe(el);
+		measure();
+		return () => watch.disconnect();
+	}, []);
+	const probeEl = (
+		<div
+			ref={probe}
+			aria-hidden
+			className="pointer-events-none invisible absolute top-0 left-0 h-[var(--stage-top-clear,0px)] w-px"
+		/>
+	);
 	// the side of a square in photo px, then on screen
 	const side = (p.width * 1000) / p.milli;
 	const screen = side * v.zoom;
-	if (!(screen >= MIN_SQUARE) || room.w <= 0) return null;
+	if (!(screen >= MIN_SQUARE) || room.w <= 0) return probeEl;
 	const cols = Math.ceil(p.width / side - 1e-9);
 	const rows = Math.ceil(p.height / side - 1e-9);
 	const right = v.x + p.width * v.zoom;
 	const bottom = v.y + p.height * v.zoom;
 	// the strips stay in view while the picture edge is scrolled out, and never leave the picture
-	const top = Math.max(v.y, 0) + 2;
+	const top = Math.max(v.y, clear) + 2;
 	const left = Math.max(v.x, 0) + 2;
 	const topShown = top < bottom - 14;
 	const leftShown = left < right - 14;
@@ -57,9 +77,16 @@ export default function GridLabels(p: {
 	if (leftShown) {
 		for (let j = 0; j < rows; j++) {
 			const mid = (j * side + Math.min(p.height, (j + 1) * side)) / 2;
-			// the first number sits a little lower, clear of the first letter
-			const y = Math.max(v.y + mid * v.zoom, v.y + 20);
-			if (y < 0 || y > room.h) continue;
+			// the first number in view sits a little lower, clear of the letters; a number above it
+			// gives way to the next one when that one would sit on top of it
+			const least = top + 18;
+			let y = v.y + mid * v.zoom;
+			if (y < least) {
+				const next = v.y + ((j + 1) * side + side / 2) * v.zoom;
+				if (j + 1 < rows && next < least + 14) continue;
+				y = least;
+			}
+			if (y > room.h) continue;
 			items.push(
 				<span
 					key={`r${j}`}
@@ -78,6 +105,7 @@ export default function GridLabels(p: {
 			aria-hidden
 			className="pointer-events-none absolute inset-0 overflow-hidden"
 		>
+			{probeEl}
 			{items}
 		</div>
 	);

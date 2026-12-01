@@ -2,7 +2,8 @@
 // shells (a browser tab, an installed app with Window Controls Overlay, the Mac app in a window and
 // in full screen), the side panel open and hidden, a few window sizes and the open cards. In each
 // case it asks the page which element is on top at five points of every visible control. An open
-// pop-up may lie over other controls; nothing else may. The Mac app is played by a stand-in:
+// pop-up may lie over other controls; nothing else may. The logo, the Mac window buttons and the grid
+// labels keep clear of each other and of the controls. The Mac app is played by a stand-in:
 // `__TAURI_INTERNALS__` makes the page take the Mac shell, and `data-full` on <html> is full screen.
 import type { Page } from "@playwright/test";
 import { PANEL_MIN } from "../src/features/tools/settings";
@@ -74,37 +75,45 @@ function covered(page: Page) {
  * Every visible control that lies under the logo, and, in the Mac app, every control and the logo
  * under the window buttons (red, yellow, green at the top left; `trafficLightPosition` in
  * tauri.conf.json). Full screen counts too: macOS shows the buttons when the pointer reaches the top.
+ * The grid labels count as controls here, and in a title row shell (`strip` px tall) they stay under it.
  */
-function clashes(page: Page, mac: boolean) {
-	return page.evaluate((mac) => {
-		const keep: [string, DOMRect][] = [];
-		const logo = document.querySelector('[data-testid="logo"] svg');
-		const mark = logo?.getBoundingClientRect();
-		if (mark) keep.push(["logo", mark]);
-		const lights = new DOMRect(0, 0, 84, 44);
-		if (mac) keep.push(["window buttons", lights]);
-		const bad: string[] = [];
-		if (mac && mark && mark.left < lights.right && mark.top < lights.bottom)
-			bad.push("the logo under the window buttons");
-		const SELECT =
-			'button, a[href], input:not([type="hidden"]):not([type="file"]), select, textarea, [role="button"], [role="slider"], [role="switch"], [role="checkbox"], [role="radio"], [role="menuitem"], [role="option"], [role="tab"]';
-		for (const el of document.querySelectorAll(SELECT)) {
-			const r = el.getBoundingClientRect();
-			if (r.width < 2 || r.height < 2) continue;
-			if (getComputedStyle(el).visibility === "hidden") continue;
-			for (const [what, k] of keep)
-				if (
-					r.left < k.right &&
-					k.left < r.right &&
-					r.top < k.bottom &&
-					k.top < r.bottom
-				)
-					bad.push(
-						`${el.closest("[data-testid]")?.getAttribute("data-testid") ?? el.tagName} under the ${what}`,
-					);
-		}
-		return [...new Set(bad)];
-	}, mac);
+function clashes(page: Page, shell: Shell) {
+	const mac = shell === "mac" || shell === "mac-full";
+	const strip = shell === "web" ? 0 : 48;
+	return page.evaluate(
+		([mac, strip]) => {
+			const keep: [string, DOMRect][] = [];
+			const logo = document.querySelector('[data-testid="logo"] svg');
+			const mark = logo?.getBoundingClientRect();
+			if (mark) keep.push(["logo", mark]);
+			const lights = new DOMRect(0, 0, 84, 44);
+			if (mac) keep.push(["window buttons", lights]);
+			const bad: string[] = [];
+			if (mac && mark && mark.left < lights.right && mark.top < lights.bottom)
+				bad.push("the logo under the window buttons");
+			const SELECT =
+				'button, a[href], input:not([type="hidden"]):not([type="file"]), select, textarea, [role="button"], [role="slider"], [role="switch"], [role="checkbox"], [role="radio"], [role="menuitem"], [role="option"], [role="tab"], [data-testid^="grid-label-"]';
+			for (const el of document.querySelectorAll(SELECT)) {
+				const r = el.getBoundingClientRect();
+				if (r.width < 2 || r.height < 2) continue;
+				if (getComputedStyle(el).visibility === "hidden") continue;
+				if (el.matches('[data-testid^="grid-label-"]') && r.top < strip)
+					bad.push(`${el.textContent} grid label in the title row`);
+				for (const [what, k] of keep)
+					if (
+						r.left < k.right &&
+						k.left < r.right &&
+						r.top < k.bottom &&
+						k.top < r.bottom
+					)
+						bad.push(
+							`${el.closest("[data-testid]")?.getAttribute("data-testid") ?? el.tagName} under the ${what}`,
+						);
+			}
+			return [...new Set(bad)];
+		},
+		[mac, strip] as const,
+	);
 }
 
 const markFull = (page: Page) =>
@@ -164,6 +173,9 @@ for (const shell of SHELLS)
 		// Values: the legend column shows too
 		await studio.base("values");
 		await page.keyboard.press("Escape");
+		// the Grid on: its labels share the top edge with the logo
+		await studio.layer("grid", true);
+		await page.keyboard.press("Escape");
 		for (const [w, h] of SIZES) {
 			await page.setViewportSize({ width: w, height: h });
 			// a resize asks the Mac shell again whether it is in full screen
@@ -175,10 +187,7 @@ for (const shell of SHELLS)
 					await page.waitForTimeout(300);
 					for (const b of await covered(page))
 						found.push(`${where} ${what}: ${b}`);
-					for (const b of await clashes(
-						page,
-						shell === "mac" || shell === "mac-full",
-					))
+					for (const b of await clashes(page, shell))
 						found.push(`${where} ${what}: ${b}`);
 				};
 				await look("plain");
@@ -226,10 +235,7 @@ for (const shell of SHELLS)
 		);
 		await page.waitForTimeout(300);
 		for (const b of await covered(page)) found.push(`${shell} narrow: ${b}`);
-		for (const b of await clashes(
-			page,
-			shell === "mac" || shell === "mac-full",
-		))
+		for (const b of await clashes(page, shell))
 			found.push(`${shell} narrow: ${b}`);
 		expect(found).toEqual([]);
 	});

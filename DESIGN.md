@@ -57,7 +57,8 @@ How the Atelier web app looks and behaves, as rules. What each control does is i
   the bar or the legend.
 - **The grid labels** are an overlay in the stage, in screen space: letters across the top edge and
   numbers down the left edge of the shown picture. They follow zoom and pan, take no pointer events
-  and hide when a square is under 24 screen px.
+  and hide when a square is under 24 screen px. In the Mac app and the installed app they stay below
+  the title row, clear of the logo and the window buttons.
 - **The Shapes numbers** are a second overlay of the stage (`ShapeNumbers.tsx`), placed like the
   grid labels: the number of the mix on each shape, in light text with a thin dark outline. They
   follow zoom and pan, take no pointer events (the picker and the pan still work), show only for

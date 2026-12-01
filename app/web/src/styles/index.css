@@ -243,6 +243,8 @@ aside.glass {
 	}
 	:root {
 		--panel-top: calc(var(--title-h) + var(--panel-gap));
+		/* the grid labels stay under the strip (GridLabels.tsx) */
+		--stage-top-clear: var(--title-h);
 	}
 	:root [data-testid="logo"] {
 		top: max(0px, calc((var(--title-h) - var(--logo-h)) / 2));
@@ -292,6 +294,8 @@ aside.glass {
 }
 html[data-shell="mac"] {
 	--title-h: 3rem;
+	/* the grid labels stay under the top row: the logo and the window buttons (GridLabels.tsx) */
+	--stage-top-clear: var(--title-h);
 	--panel-gap: 0px;
 	--panel-top: 0px;
 }
