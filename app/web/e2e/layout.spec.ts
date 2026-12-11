@@ -449,7 +449,7 @@ test("test_segment_labels_fit_in_the_base_card", async ({ studio }) => {
 		const dir = process.env.SHOT_FIXED;
 		if (dir) await page.screenshot({ path: `${dir}/fixed-${name}.png` });
 	};
-	for (const base of ["values", "shapes"] as const) {
+	for (const base of ["values", "shapes", "charcoal"] as const) {
 		await studio.base(base);
 		const radios = page.getByRole("radio");
 		const n = await radios.count();

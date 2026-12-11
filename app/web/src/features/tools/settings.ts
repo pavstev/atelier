@@ -16,7 +16,7 @@ export {
 	VALUES_GRAY,
 } from "./look";
 
-/** The stacked layers, bottom first: the base (Values or Shapes) and Grid. */
+/** The stacked layers, bottom first: the base (Values, Shapes or Charcoal) and Grid. */
 export const STAGE_IDS = ["base", "grid"] as const;
 export type StageId = (typeof STAGE_IDS)[number];
 
@@ -74,6 +74,7 @@ const cleanLayout = (raw: unknown): Layout => parse(layoutSchema, raw);
 
 export const LABELS = {
 	valuesPreset: ["Notan", "Three", "Five", "Families", "Gray"],
+	charcoalStyle: ["Vine", "Compressed", "Eraser", "Toned"],
 };
 
 /**
@@ -96,6 +97,8 @@ export function callFor(
 			};
 		case "values":
 			return { layer: "values", ...s.values };
+		case "charcoal":
+			return { layer: "charcoal", ...s.charcoal };
 		case "grid":
 			return widthCm === null
 				? null

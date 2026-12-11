@@ -148,6 +148,32 @@ export function ToolBody(p: ToolCardProps) {
 							)}
 						</>
 					)}
+					{s.base.kind === "charcoal" && (
+						<>
+							<Segment
+								stacked
+								testid="charcoal-style"
+								label="Style"
+								options={LABELS.charcoalStyle}
+								{...bind("charcoal", "style")}
+							/>
+							<Knob
+								testid="charcoal-grain"
+								label="Grain"
+								{...bind("charcoal", "grain")}
+							/>
+							<Knob
+								testid="charcoal-edges"
+								label="Edges"
+								{...bind("charcoal", "edges")}
+							/>
+							<Knob
+								testid="charcoal-smudge"
+								label="Smudge"
+								{...bind("charcoal", "smudge")}
+							/>
+						</>
+					)}
 				</>
 			)}
 			{p.id === "grid" && (

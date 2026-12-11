@@ -135,6 +135,24 @@ fn test_shapes_ranges_match_the_core() {
 }
 
 #[test]
+fn test_charcoal_ranges_match_the_core() {
+    let (src, work) = (look_ts(), tiny());
+    let range = |key| fit_range(&src, "charcoal", key);
+    check("charcoal.style", range("style"), |v| {
+        render::charcoal_layer(&work, u(v), 50.0, 50.0, 50.0)
+    });
+    check("charcoal.grain", range("grain"), |v| {
+        render::charcoal_layer(&work, 0, v as f64, 50.0, 50.0)
+    });
+    check("charcoal.edges", range("edges"), |v| {
+        render::charcoal_layer(&work, 0, 50.0, v as f64, 50.0)
+    });
+    check("charcoal.smudge", range("smudge"), |v| {
+        render::charcoal_layer(&work, 0, 50.0, 50.0, v as f64)
+    });
+}
+
+#[test]
 fn test_grid_range_matches_the_core() {
     // the squares across the width, in thousandths: `GRID_MILLI_MIN` to `GRID_MILLI_MAX`
     let (src, work) = (paper_ts(), tiny());

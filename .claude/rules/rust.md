@@ -11,7 +11,7 @@ Modules of `crates/atelier-core/src`. Each file starts with a `//!` line that sa
 | Module | Job |
 |---|---|
 | `render` | The typed calls (`values_layer`, `shapes_layer`, `grid_layer`, and the views under them) and the range checks. |
-| `values`, `shapes`, `grid` | One part each. `values.rs` has the five presets (Notan, Three, Five, Families, Gray); `grid.rs` draws the Grid: one light line with a thin dark edge, fixed width, squares from the top left (its constants live there too). |
+| `values`, `shapes`, `charcoal/`, `grid` | One part each; `charcoal/` is a folder with one small module per idea (flow, Kuwahara, lines, paper, tone, style). `values.rs` has the five presets (Notan, Three, Five, Families, Gray); `grid.rs` draws the Grid: one light line with a thin dark edge, fixed width, squares from the top left (its constants live there too). |
 | `deblock` | Calms the 8 px blocks of small JPEGs before the parts. |
 | `img`, `oklab`, `srgb`, `photo`, `error` | Image type, color math (`srgb::l_star` is the one CIE L*), the upright turn, `Error::bad`. |
 | `resize`, `filters` | Shared filters. `filters` holds one copy of each: the box mean, the guided filter, the percentile, the mode filter and the Otsu cut; `resize` holds Lanczos. |

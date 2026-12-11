@@ -135,7 +135,7 @@ Browser tests find every control by `data-testid`. To find a real id:
 | A split button | `group-<tool>` holds `toggle-<tool>` (the switch) and `tool-<tool>` (the chevron) |
 | The open card | `tool-popup` with `data-tool`, and its body `tools` |
 | An opacity slider | `opacity-<layer>`: `opacity-grid` (the Base has none) |
-| A setting | `<part>-<setting>`: `values-detail`, `grid-step`, `shapes-detail`, `shapes-mixes`, `shapes-numbers` (a switch) |
+| A setting | `<part>-<setting>`: `values-detail`, `grid-step`, `shapes-detail`, `shapes-mixes`, `shapes-numbers` (a switch), `charcoal-style`, `charcoal-grain`, `charcoal-edges`, `charcoal-smudge` |
 | The Shapes fact line, and its numbers on the stage | `shapes-facts`; `shape-numbers` holds one `shape-number` for each number shown |
 | The paper block of the Grid card | `size-<thing>`: `size-preset`, `size-width`, `size-height`, `size-cut` (the cut switch), `size-fact` |
 | A tab | `<card>-tab-<id>` (no card has tabs now) |

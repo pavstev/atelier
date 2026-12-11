@@ -1,10 +1,20 @@
-//! The see-through layers: values, shapes and the grid, as RGBA with alpha.
+//! The see-through layers: values, shapes, charcoal and the grid, as RGBA with alpha.
 
 mod common;
 use atelier_core::error::Error;
 use atelier_core::img::Rgb;
-use atelier_core::render::{grid_layer, shapes_layer, shapes_view, values_layer};
+use atelier_core::render::{charcoal_layer, grid_layer, shapes_layer, shapes_view, values_layer};
 use common::{over, work};
+
+#[test]
+fn test_charcoal_layer_is_opaque_and_the_size_of_the_work() {
+    let w = work();
+    for style in 0..4 {
+        let l = charcoal_layer(&w, style, 50.0, 50.0, 50.0).unwrap();
+        assert_eq!((l.width, l.height), (w.width, w.height));
+        assert!(l.rgba.chunks(4).all(|p| p[3] == 255), "style {style}");
+    }
+}
 
 #[test]
 fn test_grid_layer_alpha_only_on_lines() {

@@ -1,4 +1,4 @@
-//! Reference check of the study tools (values, shapes, grid): each view of the synthetic fixture at 128 px must stay
+//! Reference check of the study tools (values, shapes, charcoal, grid): each view of the synthetic fixture at 128 px must stay
 //! within a small mean difference of a PNG in `tests/reference`. `ATELIER_BLESS=1` writes the PNGs.
 
 mod common;
@@ -38,6 +38,17 @@ fn test_shapes_reference() {
         let got = render::shapes_view(&w, 50.0, mixes).unwrap().picture;
         assert_eq!((got.width, got.height), (w.width, w.height));
         check(&format!("shapes_{mixes}"), &got);
+    }
+}
+
+#[test]
+fn test_charcoal_reference() {
+    let w = work();
+    // the four styles: vine, compressed, eraser, toned
+    for style in 0..4 {
+        let got = render::charcoal_view(&w, style, 50.0, 50.0, 50.0).unwrap();
+        assert_eq!((got.width, got.height), (w.width, w.height));
+        check(&format!("charcoal_{style}"), &got);
     }
 }
 

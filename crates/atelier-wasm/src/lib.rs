@@ -72,6 +72,13 @@ fn shapes_of(work: &Rgb, detail: f64, mixes: u32) -> Result<Vec<u8>> {
     Ok(out)
 }
 
+/// Charcoal on a work picture: the layer alone. See [`Photo::charcoal`].
+fn charcoal_of(work: &Rgb, style: u32, grain: f64, edges: f64, smudge: f64) -> Result<Vec<u8>> {
+    Ok(pack(&render::charcoal_layer(
+        work, style, grain, edges, smudge,
+    )?))
+}
+
 /// The Grid on a work picture. See [`Photo::grid`].
 fn grid_of(work: &Rgb, milli: u32) -> Result<Vec<u8>> {
     Ok(pack(&render::grid_layer(work, milli)?))
@@ -147,6 +154,23 @@ impl Photo {
         run(|| shapes_of(self.prepare(long)?, detail, mixes))
     }
 
+    /// The Charcoal layer: the photo as charcoal on paper, opaque. `style` is 0 to 3 (vine,
+    /// compressed, eraser, toned). `grain`, `edges` and `smudge` are percents: 50 is the style as it
+    /// is, 0 turns the part off, 100 doubles it. Nothing follows the layer.
+    ///
+    /// # Errors
+    /// A number out of range.
+    pub fn charcoal(
+        &mut self,
+        long: u32,
+        style: u32,
+        grain: f64,
+        edges: f64,
+        smudge: f64,
+    ) -> JsResult<Vec<u8>> {
+        run(|| charcoal_of(self.prepare(long)?, style, grain, edges, smudge))
+    }
+
     /// The Grid layer: one white line with a thin dark edge on a clear layer, squares from the top
     /// left corner. `milli`
     /// counts the squares across the width in thousandths (7500 is 7.5, for a grid of whole cm on
@@ -216,6 +240,18 @@ mod tests {
         assert!(shapes[at + 4..].chunks(7).all(|a| usize::from(a[6]) < n));
         assert!(shapes_of(&work, 50.0, 3).is_err());
         assert!(grid[8..].chunks(4).any(|p| p[3] == 0) && grid[8..].chunks(4).any(|p| p[3] > 0));
+    }
+
+    #[test]
+    fn test_charcoal_layer_has_no_tail() {
+        let (g, w, h) = gradient();
+        let work = work_of(&g, w, h, 64).unwrap();
+        let out = charcoal_of(&work, 0, 50.0, 50.0, 50.0).unwrap();
+        assert_eq!(&out[..8], &[64, 0, 0, 0, 48, 0, 0, 0]);
+        assert_eq!(out.len(), 8 + 64 * 48 * 4);
+        assert!(out[8..].chunks(4).all(|p| p[3] == 255));
+        assert!(charcoal_of(&work, 4, 50.0, 50.0, 50.0).is_err());
+        assert!(charcoal_of(&work, 0, 101.0, 50.0, 50.0).is_err());
     }
 
     #[test]

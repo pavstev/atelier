@@ -24,6 +24,7 @@ test("test_base_is_one_choice", async ({ studio }) => {
 		"Photo",
 		"Values",
 		"Shapes",
+		"Charcoal",
 	]);
 	await expect(page.getByTestId("values-preset")).toHaveCount(0);
 	await studio.base("values");
@@ -38,6 +39,30 @@ test("test_base_is_one_choice", async ({ studio }) => {
 	await expect(page.getByTestId("shapes-step")).toHaveCount(0);
 	await expect(page.getByTestId("values-preset")).toHaveCount(0);
 	await expect(page.locator("[data-testid^=layer-canvas-]")).toHaveCount(1);
+});
+
+test("test_charcoal_draws_and_its_knobs_redraw", async ({ studio }) => {
+	const { page } = studio;
+	await studio.open(MAIN_PHOTO);
+	await studio.base("charcoal");
+	await expect(page.getByTestId("charcoal-style")).toBeVisible();
+	for (const id of ["grain", "edges", "smudge"]) {
+		await expect(page.getByTestId(`charcoal-${id}`)).toBeVisible();
+	}
+	// no legend: charcoal has no tones, and the other bases' controls are gone
+	await expect(page.getByTestId("legend")).toHaveCount(0);
+	await expect(page.getByTestId("values-preset")).toHaveCount(0);
+	await expect(page.getByTestId("shapes-detail")).toHaveCount(0);
+	const vine = await studio.stats("layer-canvas-base");
+	// each style is its own picture, and a knob changes the picture too
+	await studio.knob("charcoal-style", 3);
+	const toned = await studio.stats("layer-canvas-base");
+	expect(toned.hash).not.toBe(vine.hash);
+	await studio.knob("charcoal-style", 0);
+	await studio.knob("charcoal-grain", 0);
+	const smooth = await studio.stats("layer-canvas-base");
+	expect(smooth.hash).not.toBe(vine.hash);
+	await expect(page.getByTestId("error")).toHaveCount(0);
 });
 
 test("test_values_has_a_gray_preset_that_draws_a_plain_gray_picture", async ({

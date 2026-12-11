@@ -6,7 +6,7 @@ import { expect, MAIN_PHOTO, test } from "./studio";
 test("test_open_and_every_layer_draws", async ({ studio }) => {
 	const { page } = studio;
 	await studio.open(MAIN_PHOTO);
-	for (const kind of ["values", "shapes"] as const) {
+	for (const kind of ["values", "shapes", "charcoal"] as const) {
 		await studio.base(kind);
 		await expect(page.getByTestId("layer-canvas-base")).toBeVisible();
 		await expect(page.getByTestId("error")).toHaveCount(0);

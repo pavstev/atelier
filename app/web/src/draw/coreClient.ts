@@ -84,6 +84,12 @@ export async function loadPhoto(img: ImageData): Promise<void> {
 	await toLayers(img);
 }
 
+/**
+ * The draw in flight of each layer. A newer draw of the layer waits for it and then asks again
+ * whether it is still wanted, so the draws a moving knob left behind never run.
+ */
+const inFlight = new Map<string, Promise<unknown>>();
+
 /** Draws one layer over `img`; Values also returns its tones, Shapes its mixes (darkest first) and
  * the anchors of its numbers.
  * Rejects with an Error that holds the core's message. */
@@ -93,11 +99,22 @@ export async function draw(
 	long: number,
 	wanted?: () => boolean,
 ): Promise<DrawExtras & { layer: ImageData }> {
-	const r = await withPhoto(
-		img,
-		(photo) => link({ kind: "draw", photo, long, call }),
-		wanted,
-	);
+	const before = inFlight.get(call.layer);
+	const run = (async () => {
+		await before?.catch(() => undefined);
+		return withPhoto(
+			img,
+			(photo) => link({ kind: "draw", photo, long, call }),
+			wanted,
+		);
+	})();
+	inFlight.set(call.layer, run);
+	let r: Awaited<typeof run>;
+	try {
+		r = await run;
+	} finally {
+		if (inFlight.get(call.layer) === run) inFlight.delete(call.layer);
+	}
 	return {
 		layer: new ImageData(new Uint8ClampedArray(r.rgba), r.width, r.height),
 		tones: r.tones,

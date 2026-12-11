@@ -10,6 +10,7 @@ test("test_settings_come_back_after_reload", async ({ studio }) => {
 	const saved = await studio.saved();
 	expect(Object.keys(saved).sort()).toEqual([
 		"base",
+		"charcoal",
 		"grid",
 		"shapes",
 		"values",

@@ -18,11 +18,12 @@ export const OPACITY_MIN = 10;
 export const MIXES_MIN = 4;
 export const MIXES_MAX = 24;
 
-/** The base: the bare photo, Values or Shapes. */
+/** The base: the bare photo, Values, Shapes or Charcoal. */
 export const BASES = [
 	{ id: "photo", label: "Photo" },
 	{ id: "values", label: "Values" },
 	{ id: "shapes", label: "Shapes" },
+	{ id: "charcoal", label: "Charcoal" },
 ] as const;
 type BaseKind = (typeof BASES)[number]["id"];
 
@@ -52,6 +53,14 @@ const lookSchema = group({
 		mixes: int(12, MIXES_MIN, MIXES_MAX),
 		/** Mix numbers on the shapes. Only hides the overlay: no redraw. */
 		numbers: flag(true),
+	}),
+	// Charcoal: the style (0 vine, 1 compressed, 2 eraser, 3 toned) and three knobs. A knob at 50
+	// is the style as it is, 0 turns the part off, 100 doubles it.
+	charcoal: group({
+		style: int(0, 0, 3),
+		grain: int(50, 0, 100),
+		edges: int(50, 0, 100),
+		smudge: int(50, 0, 100),
 	}),
 	grid: group({
 		on: flag(false),

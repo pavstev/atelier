@@ -17,7 +17,7 @@ the files you staged. The pre-push hook runs `check`.
 
 ## Rust: one simple test per part
 
-`crates/atelier-core/tests/tools_reference.rs` has one test per part (Values, Shapes, Grid). Each checks the size, the range and a loose match to a reference picture.
+`crates/atelier-core/tests/tools_reference.rs` has one test per part (Values, Shapes, Charcoal, Grid). Each checks the size, the range and a loose match to a reference picture.
 `tools_layers.rs` holds the other checks of how a layer behaves. A new part gets a simple test in
 `tools_*.rs`.
 

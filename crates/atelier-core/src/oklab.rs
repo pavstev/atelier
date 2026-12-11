@@ -14,7 +14,7 @@ use crate::srgb::linear_table;
 pub(crate) type Ok3 = [f32; 3];
 
 /// Linear light to an sRGB value in 0..=1 (clamped first).
-fn encode(v: f32) -> f32 {
+pub(crate) fn encode(v: f32) -> f32 {
     let v = f64::from(v.clamp(0.0, 1.0));
     let e = if v <= 0.003_130_8 {
         v * 12.92

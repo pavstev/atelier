@@ -20,6 +20,8 @@ No open rows. The known limits are in [Values](how-it-works/values.md) and [Shap
 | 78 | Mac app: signed ad hoc only (no developer certificate, not notarized), no installer (dmg) and no auto-update. Another Mac needs a right-click Open the first time. | `app/desktop/tauri.conf.json`; [mac-app.md](development/mac-app.md) |
 | 83 | Hand grid check by the owner on a real 30 x 40 cm canvas: check that the new one-line grid (a light line with a thin dark edge) and its letters and numbers on the edges are enough to copy by hand. | `app/web/src/features/size/paper.ts`, [web-app.md](web-app.md) |
 | 84 | Mac app: full screen now reads the real window state through `window.__TAURI__` (`withGlobalTauri`, the `is-fullscreen` permission). Not tried in a Tauri build. On the next Mac build check that the logo moves in full screen. | `app/web/src/main.tsx`, `app/desktop/tauri.conf.json`, [mac-app.md](development/mac-app.md) |
+| 85 | Charcoal: the reflectance of the paper (0.88) and of vine (0.12) and compressed (0.04) charcoal are guesses. Fix: scan swatches of your own paper and charcoal and set `paper` and `charcoal` in `style.rs` from them. Also check the four styles on real portraits (the first tests used one close-up of an eye). | `crates/atelier-core/src/charcoal/style.rs`, [how-it-works/charcoal.md](how-it-works/charcoal.md) |
+| 86 | Charcoal runs 1.3 s per picture natively at 1024 px (single thread), about 2 s in Chromium wasm. Not tried in Safari, on an iPad or in a Tauri build (headless Chromium is the rule for tests). Check the time there. Speed idea if it is slow: the Kuwahara filter and the three wide tensor blurs are most of the time. | `crates/atelier-core/src/charcoal/kuwahara.rs`, `flow.rs` |
 
 ## Where leftovers come from
 

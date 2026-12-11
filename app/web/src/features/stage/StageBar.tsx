@@ -33,6 +33,7 @@ const BASE_ICON: Record<Look["base"]["kind"], IconName> = {
 	photo: "image",
 	values: "tones",
 	shapes: "shapes",
+	charcoal: "charcoal",
 };
 
 export default function StageBar(p: {
@@ -96,7 +97,7 @@ export default function StageBar(p: {
 			base: {
 				label: "Base",
 				icon: BASE_ICON[p.look.base.kind],
-				tip: "Base: Photo, Values or Shapes",
+				tip: "Base: Photo, Values, Shapes or Charcoal",
 			},
 			grid: { label: "Grid", icon: "grid", tip: "Grid: squares by cm" },
 		};

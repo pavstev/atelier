@@ -10,7 +10,7 @@ designs are deleted from main; `git log` keeps them.
 
 ## Current
 
-- [how-it-works/](how-it-works/README.md): how Values, Shapes and Grid draw.
+- [how-it-works/](how-it-works/README.md): how Values, Shapes, Charcoal and Grid draw.
 - [web-app.md](web-app.md): what the app does, control by control, and how the web app is built
   (the path of a photo, the parts, state).
 - [testing](development/testing.md), [release](development/release.md), the

@@ -9,6 +9,15 @@ export class Photo {
     free(): void;
     [Symbol.dispose](): void;
     /**
+     * The Charcoal layer: the photo as charcoal on paper, opaque. `style` is 0 to 3 (vine,
+     * compressed, eraser, toned). `grain`, `edges` and `smudge` are percents: 50 is the style as it
+     * is, 0 turns the part off, 100 doubles it. Nothing follows the layer.
+     *
+     * # Errors
+     * A number out of range.
+     */
+    charcoal(long: number, style: number, grain: number, edges: number, smudge: number): Uint8Array;
+    /**
      * The Grid layer: one white line with a thin dark edge on a clear layer, squares from the top
      * left corner. `milli`
      * counts the squares across the width in thousandths (7500 is 7.5, for a grid of whole cm on
@@ -52,6 +61,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_photo_free: (a: number, b: number) => void;
+    readonly photo_charcoal: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly photo_grid: (a: number, b: number, c: number, d: number) => void;
     readonly photo_new: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly photo_shapes: (a: number, b: number, c: number, d: number, e: number) => void;

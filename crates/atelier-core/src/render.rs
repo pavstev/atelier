@@ -11,13 +11,15 @@
 //! |---|---|---|
 //! | values | 0 notan, 1 three, 2 five, 3 families, 4 gray | `detail` (none for gray) |
 //! | shapes | `mixes` 4 to 24, the most paint mixes | `detail` |
-//! | layers | `values_layer`, `shapes_layer`, `grid_layer`: RGBA | values and shapes: alpha 255; grid: alpha only on lines, `milli` the squares across the width in thousandths (100 to 500000), one white line with a thin dark edge, from the top left corner |
+//! | charcoal | `style` 0 vine, 1 compressed, 2 eraser, 3 toned | `grain`, `edges`, `smudge` |
+//! | layers | `values_layer`, `shapes_layer`, `charcoal_layer`, `grid_layer`: RGBA | values, shapes and charcoal: alpha 255; grid: alpha only on lines, `milli` the squares across the width in thousandths (100 to 500000), one white line with a thin dark edge, from the top left corner |
 //!
 //! The photo comes in as RGB, already decoded and turned upright by the page (the browser
 //! decoder). [`prepare_work`] brings it to the work size.
 
 use std::borrow::Cow;
 
+use crate::charcoal;
 use crate::error::{Error, Result};
 use crate::grid;
 use crate::img::Rgb;
@@ -127,6 +129,24 @@ pub fn shapes_view(work: &Rgb, detail: f64, mixes: u32) -> Result<Painted> {
     shapes::view(work, knob(detail, "detail")?, mixes)
 }
 
+/// Charcoal: the photo drawn as charcoal on paper, the same size. `style` 0 to 3 (vine,
+/// compressed, eraser, toned). `grain`, `edges` and `smudge` in percent: 50 is the style as it is,
+/// 0 turns the part off, 100 doubles it.
+///
+/// # Errors
+/// A number out of range.
+pub fn charcoal_view(work: &Rgb, style: u32, grain: f64, edges: f64, smudge: f64) -> Result<Rgb> {
+    let work = image(work, 3, "work")?;
+    let style = pick(style, 0, charcoal::STYLES - 1, "charcoal style")?;
+    charcoal::view(
+        work,
+        style,
+        knob(grain, "grain")?,
+        knob(edges, "edges")?,
+        knob(smudge, "smudge")?,
+    )
+}
+
 /// A see-through layer: RGBA, `rgba.len() == width * height * 4`, straight (not premultiplied)
 /// alpha.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -177,6 +197,20 @@ pub fn shapes_layer(
     mixes: u32,
 ) -> Result<(Layer, Vec<[u8; 3]>, Vec<Anchor>)> {
     shapes_view(work, detail, mixes).map(|p| (opaque(&p.picture), p.mixes, p.anchors))
+}
+
+/// Charcoal as an opaque layer. Same numbers as [`charcoal_view`].
+///
+/// # Errors
+/// A number out of range.
+pub fn charcoal_layer(
+    work: &Rgb,
+    style: u32,
+    grain: f64,
+    edges: f64,
+    smudge: f64,
+) -> Result<Layer> {
+    charcoal_view(work, style, grain, edges, smudge).map(|v| opaque(&v))
 }
 
 /// The grid lines alone, clear everywhere else: `milli` is the squares across the width in

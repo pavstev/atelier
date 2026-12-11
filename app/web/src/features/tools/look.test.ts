@@ -8,6 +8,7 @@ const START = {
 	base: { kind: "photo" },
 	values: { preset: 1, detail: 50 },
 	shapes: { detail: 50, mixes: 12, numbers: true },
+	charcoal: { style: 0, grain: 50, edges: 50, smudge: 50 },
 	grid: { on: false, opacity: 100, cm: 5 },
 };
 
@@ -96,11 +97,20 @@ test("Mixes is a whole number from 4 to 24, and Numbers a boolean", () => {
 	assert.equal(cleanLook({ shapes: { numbers: 0 } }).shapes.numbers, true);
 });
 
+test("a Charcoal value out of range or not whole falls back, the good ones stay", () => {
+	const out = cleanLook({
+		charcoal: { style: 4, grain: 101, edges: 20.5, smudge: 30 },
+	});
+	assert.deepEqual(out.charcoal, { ...START.charcoal, smudge: 30 });
+	assert.equal(cleanLook({ base: { kind: "charcoal" } }).base.kind, "charcoal");
+});
+
 test("a good save is kept whole, and unknown keys are dropped", () => {
 	const save = {
 		base: { kind: "shapes" },
 		values: { preset: 3, detail: 0 },
 		shapes: { detail: 100, mixes: 24, numbers: false },
+		charcoal: { style: 2, grain: 80, edges: 0, smudge: 100 },
 		grid: { on: true, opacity: 55, cm: 10 },
 	};
 	assert.deepEqual(cleanLook({ ...save, extra: 1 }), save);

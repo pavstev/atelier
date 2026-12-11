@@ -16,6 +16,38 @@ export class Photo {
         wasm.__wbg_photo_free(ptr, 0);
     }
     /**
+     * The Charcoal layer: the photo as charcoal on paper, opaque. `style` is 0 to 3 (vine,
+     * compressed, eraser, toned). `grain`, `edges` and `smudge` are percents: 50 is the style as it
+     * is, 0 turns the part off, 100 doubles it. Nothing follows the layer.
+     *
+     * # Errors
+     * A number out of range.
+     * @param {number} long
+     * @param {number} style
+     * @param {number} grain
+     * @param {number} edges
+     * @param {number} smudge
+     * @returns {Uint8Array}
+     */
+    charcoal(long, style, grain, edges, smudge) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.photo_charcoal(retptr, this.__wbg_ptr, long, style, grain, edges, smudge);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
+            if (r3) {
+                throw takeFromExternrefTable0(r2);
+            }
+            var v1 = getArrayU8FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export2(r0, r1 * 1, 1);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
      * The Grid layer: one white line with a thin dark edge on a clear layer, squares from the top
      * left corner. `milli`
      * counts the squares across the width in thousandths (7500 is 7.5, for a grid of whole cm on

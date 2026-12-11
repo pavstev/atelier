@@ -124,12 +124,15 @@ the paper (the Rust core knows only squares). A photo with no paper set gets a d
 The order is fixed, bottom first: one base, then Grid. The base is always there and always at full
 strength; Grid has an on/off switch and an opacity.
 
-- **Base:** Photo, Values or Shapes. The card has no opacity.
+- **Base:** Photo, Values, Shapes or Charcoal. The card has no opacity.
   - **Values:** five presets in a row of buttons (Notan, Three, Five, Families, Gray) and Detail.
     The tones are gray. Gray is the photo as a plain gray picture, with no steps, so Detail does
     nothing for it. The [legend](#the-legend) shows the Munsell value of each tone, V1
     (dark) to V9 (light). Press a swatch to hold that color in the paint mix card (see the color
     picker in the bottom bar).
+  - **Charcoal:** the photo as charcoal on paper ([how it is made](how-it-works/charcoal.md)). A
+    row of four styles (Vine, Compressed, Eraser, Toned) and three sliders: Grain, Edges and Smudge.
+    50 is the style as it is, 0 turns a part off, 100 doubles it. There is no legend.
   - **Shapes:** flat shapes that fill the whole picture, each in one of a few shared paint
     mixes, like paint by numbers. There are no paint steps. The card has, in order:
     - **Detail**, a knob from 0 to 100 (starts at 50). More detail gives more and smaller shapes.
@@ -226,7 +229,7 @@ file -> browser decoder -> RGBA pixels -> layers worker (wasm Photo) -> layer pi
 
 | Part | Where | Job |
 |---|---|---|
-| Core | `crates/atelier-core` | All pixel work: Values, Shapes, Grid. Deterministic, no clock, no randomness. A number out of range is `Error::BadInput`, never a panic. |
+| Core | `crates/atelier-core` | All pixel work: Values, Shapes, Charcoal, Grid. Deterministic, no clock, no randomness. A number out of range is `Error::BadInput`, never a panic. |
 | Wasm edge | `crates/atelier-wasm` | `Photo`, kept between draws, and one call per layer, over wasm-bindgen. The JS glue is built into `app/web/wasm/`. |
 | Worker and client | `app/web/src/draw/` | `worker.ts` holds the wasm and the photo and draws on request. `coreClient.ts`, `calls.ts` and `useLayers.ts` send typed calls and hand the pictures to the stage. |
 | Stage | `app/web/src/features/stage/` | The canvases, zoom and pan, the bottom bar, shortcuts. |

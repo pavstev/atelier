@@ -1,6 +1,6 @@
 //! atelier-core: all pixel work of Atelier. Runs native and in wasm; the web app calls it through `atelier-wasm`.
 //!
-//! A photo goes in, layers of it come out: values, shapes and a grid.
+//! A photo goes in, layers of it come out: values, shapes, charcoal and a grid.
 //!
 //! # Examples
 //!
@@ -15,6 +15,7 @@
 
 #![forbid(unsafe_code)]
 
+mod charcoal;
 mod deblock;
 pub mod error;
 mod filters;

@@ -75,6 +75,7 @@ fn every_call(work: &Rgb, u: u32, k: f64, index: usize) -> Option<(&'static str,
         "prepare_work" => render::prepare_work(work, u),
         "values_view" => render::values_view(work, u, k),
         "shapes_view" => render::shapes_view(work, k, u),
+        "charcoal_view" => render::charcoal_view(work, u, k, k, k),
         "grid_layer" => render::grid_layer(work, u),
     }
 }

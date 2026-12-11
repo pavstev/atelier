@@ -56,6 +56,22 @@ pub(crate) fn l_star(y: f32) -> f32 {
     (116.0 * f - 16.0).clamp(0.0, 100.0)
 }
 
+/// The linear luminance Y (0..=1) of CIE L* (0..=100). The inverse of [`l_star`].
+pub(crate) fn l_star_inv(l: f32) -> f32 {
+    let l = l.clamp(0.0, 100.0);
+    if l > 8.0 {
+        let f = (l + 16.0) / 116.0;
+        f * f * f
+    } else {
+        l * 27.0 / 24389.0
+    }
+}
+
+/// The Rec. 709 luminance of a linear color, `[r, g, b]`.
+pub(crate) fn luminance_of_tint(c: [f32; 3]) -> f32 {
+    0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -67,6 +83,14 @@ mod tests {
         assert_eq!(t[255], 1.0);
         for v in 0..=255u8 {
             assert_eq!(t[v as usize], to_linear_f64(v) as f32, "{v}");
+        }
+    }
+
+    #[test]
+    fn test_l_star_inv_undoes_l_star() {
+        for i in 0..=100 {
+            let y = i as f32 / 100.0;
+            assert!((l_star_inv(l_star(y)) - y).abs() < 1e-5, "{y}");
         }
     }
 
