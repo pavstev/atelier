@@ -1,39 +1,41 @@
 // The icons of the page: one svg component, every path in one list, the `Tip` every icon-only
 // control is wrapped in, and the square icon button with a tip that the panel and the stage use.
-// 16 px grid, 1.6 stroke.
+// 16 px grid, 2 stroke, every straight stroke centered on a whole number (see the note below).
 import { Button, Tooltip } from "@heroui/react";
 import type { ComponentProps, ReactNode } from "react";
 
+// Why a 2 stroke on whole numbers: the icon shows at 16 CSS px, so one grid unit is one CSS
+// pixel. A 2 unit stroke centered on a whole number covers whole pixels at 1x (2 px) and at 2x
+// (4 px). A 1.6 stroke never does, so its straight edges came out soft. Every horizontal and
+// vertical line below sits on a whole number. Curves and diagonals are free.
 const ICONS = {
 	plus: "M8 3v10M3 8h10",
-	pen: "M3 13l1-3 7-7 2 2-7 7zM10 4l2 2",
-	trash: "M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.5 8.5h6l.5-8.5",
-	search: "M7 12.5a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11zM11 11l3.5 3.5",
-	sort: "M5 3v10M5 13l-2.5-2.5M5 13l2.5-2.5M11 13V3M11 3L8.5 5.5M11 3l2.5 2.5",
-	eye: "M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8zM8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
-	lock: "M3 7h10v7H3zM5 7V5a3 3 0 0 1 6 0v2",
-	grid: "M2.5 2.5h4.5v4.5H2.5zM9 2.5h4.5v4.5H9zM2.5 9H7v4.5H2.5zM9 9h4.5v4.5H9z",
-	unlock: "M3 7h10v7H3zM5 7V5a3 3 0 0 1 5.6-1.5",
-	down: "M4 6.5l4 4 4-4",
-	image: "M2.5 3h11v10h-11zM2.5 11l3.5-3.5 3 3 1.5-1.5 3 3M10.5 6.2h.01",
-	tones:
-		"M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM8 2.5v11M8 5.5h2M8 8h2.8M8 10.5h2",
-	shapes: "M2.5 13.5L7 3.5l4.5 10zM9.5 6.5h4v4h-4z",
-	charcoal: "M3.5 12.5l7.5-7.5 2.5 2.5-7.5 7.5zM2.5 14.5h4M11 5l1.2-1.2",
-	paper: "M4 2.5h5.5L12.5 5.5v8H4zM9.5 2.5v3h3",
-	list: "M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01",
-	pipette:
-		"M11 1.8l3.2 3.2-1.6 1.6-3.2-3.2zM9.8 4.7L3.5 11v1.5H5l6.3-6.3M3.5 12.5l-1 1.5",
+	pen: "M2 14l1.5-4.5 7-7 3 3-7 7zM8 5l3 3",
+	trash: "M3 5h10M6 5V3h4v2M5 5l1 8h4l1-8",
+	search: "M7 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM11 11l3 3",
+	sort: "M5 3v10M3 11l2 2 2-2M11 13V3M9 5l2-2 2 2",
+	eye: "M2 8s2.5-4 6-4 6 4 6 4-2.5 4-6 4-6-4-6-4zM8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
+	lock: "M3 7h10v6H3zM5 7V5a3 3 0 0 1 6 0v2",
+	grid: "M2 2h4v4H2zM10 2h4v4h-4zM2 10h4v4H2zM10 10h4v4h-4z",
+	unlock: "M3 7h10v6H3zM5 7V5a3 3 0 0 1 5.6-1.5",
+	down: "M4 6l4 4 4-4",
+	image: "M2 3h12v10H2zM2 12l4-4 3 3 2-2 3 3M11 6h.01",
+	tones: "M8 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM8 2v12M8 5h2M8 8h3M8 11h2",
+	shapes: "M2 13L6 3l5 10zM10 6h4v4h-4z",
+	charcoal: "M3 10l6-6 3 3-6 6zM2 14h4M9 4l2-2",
+	paper: "M4 2h5l3 3v9H4zM9 2v3h3",
+	list: "M6 4h8M6 8h8M6 12h8M2 4h.01M2 8h.01M2 12h.01",
+	pipette: "M11 2l3 3-2 2-3-3zM9 5l-5 5v2h2l5-5M4 12l-1 2",
 	palette:
-		"M8 2.5c-3.3 0-5.5 2.2-5.5 5 0 3 2.3 5.5 5 5.5 1.2 0 1.5-.8 1-1.6-.5-.9 0-1.9 1.1-1.9H12c1.1 0 1.5-.8 1.5-2 0-2.5-2.5-5-5.5-5zM5 7.5h.01M7 5.2h.01M10 5.5h.01",
+		"M8 2C4.7 2 2 4.5 2 8c0 3.5 2.5 6 5.5 6 1.2 0 1.5-.8 1-1.6-.5-.9 0-2.4 1.5-2.4h2c1.1 0 2-.8 2-2.5C14 4.5 11.3 2 8 2zM5 8h.01M7 5h.01M11 6h.01",
 	close: "M4 4l8 8M12 4l-8 8",
-	copy: "M5.5 5.5h7v8h-7zM3.5 10.5v-8h7",
-	grip: "M6 3.5h.01M6 8h.01M6 12.5h.01M10 3.5h.01M10 8h.01M10 12.5h.01",
+	copy: "M7 7h6v7H7zM3 10V2h7",
+	grip: "M6 3h.01M6 8h.01M6 13h.01M10 3h.01M10 8h.01M10 13h.01",
 	left: "M10 3L5 8l5 5",
 	right: "M6 3l5 5-5 5",
-	folder: "M2 4.5h4l1.5 1.5H14v7H2z",
-	move: "M2.5 8h8M7.5 5l3 3-3 3M13.5 3.5v9",
-	printer: "M4.5 6V2.5h7V6M4.5 11.5h-2v-5.5h11v5.5h-2M4.5 9.5h7v4h-7z",
+	folder: "M2 4h4l2 2h6v7H2z",
+	move: "M2 8h7M6 5l3 3-3 3M13 3v10",
+	printer: "M4 6V2h8v4M4 10H2V6h12v4h-2M4 10h8v4H4z",
 } as const;
 
 export type IconName = keyof typeof ICONS;
@@ -64,7 +66,7 @@ export function Icon(p: {
 			viewBox="0 0 16 16"
 			fill="none"
 			stroke="currentColor"
-			strokeWidth="1.6"
+			strokeWidth="2"
 			strokeLinecap="round"
 			strokeLinejoin="round"
 			className={p.className ?? ICON_SIZE[p.size ?? "bar"]}
