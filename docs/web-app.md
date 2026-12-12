@@ -79,8 +79,48 @@ Left to right:
      (a skin color may use four). A tube that is close to the color comes first (yellow ochre for a
      tan), because a recipe with fewer paints costs less. White and black are always on. "Start set"
      goes back to the six. The choice is saved on this device and nothing leaves it.
+5. **Print PDF.** A printer button, last in the bar. Its card makes a PDF of what the stage shows
+   (the base, plus the Grid and its labels when the Grid is on) at its real size in cm, so a print
+   at 100% gives the paper of the Grid card. See [Print PDF](#print-pdf).
 
 The bar is fixed at the bottom center of the stage.
+
+### Print PDF
+
+The card has the sheet, Tile or Fit, a footer switch, a small preview of the first page, the dpi
+line and **Save PDF**. The PDF is made on this device and saved as a download (the Mac app puts
+it in Downloads). Nothing is uploaded.
+
+- **The picture size** is the paper of the Grid card: the paper itself when the photo is cut to
+  it, else the whole photo as wide as the paper. 30 x 40 cm prints as 30 x 40 cm.
+- **Sheet.** Auto picks the smallest of A4 and A3 that holds the picture with 5 mm all around,
+  turned the way the picture is (a wide picture gets a landscape sheet). You can pick A4, A3 or
+  Letter. The picture sits in the middle of the sheet.
+- **Too big for the sheet.** Two ways, saved on this device:
+  - **Tile** (the start): many pages at 100%. Neighbor tiles share 1 cm. Each tile is named like
+    "B2" (letters across, numbers down) and says which Grid cells it holds. A dashed line marks
+    the glue strip that the next tile covers. Page 1 is an overview of how the tiles go together.
+    The sheet turns the way that needs fewer pages.
+  - **Fit**: one page, scaled down. The page says the scale ("Scale 1 : 2.8") and that the Grid
+    cells are no longer true cm.
+- **The dpi line** is the photo pixels over the printed width, in dots per inch. Under 150 dpi it
+  says the print will look soft. It never blocks the print. A picture under 300 dpi is scaled up
+  smoothly before it goes in the PDF, so a printer does not print blocky pixels. That adds no
+  detail; the dpi line still says the real number.
+- **The Grid** is drawn as lines and text in the PDF, not as pixels: it stays sharp, and a cell is
+  exactly its cm. It looks like the screen: a light line with a thin dark edge, at the Grid
+  opacity, with letters and numbers on the top and left edges of each page.
+- **Cut marks.** Thin corner marks 3 mm outside the picture, to trim it to the exact size. With
+  only 5 mm around the picture the side marks are short (1.5 mm), and a printer that cannot print
+  near the edge of the sheet may leave them out.
+- **Footer.** One light gray line under the picture: the photo name, the paper size, the Grid
+  step, the base, the date and "Print at 100% (no fit to page)". The footer switch turns it off.
+  On a sheet with no room under the picture the card says so and leaves it out. The footer and
+  the cut marks never touch the picture.
+- **File name.** `<photo>-30x40cm-A3.pdf`, with `-tiles` or `-fit` when the picture is too big
+  for one sheet.
+
+The Shapes numbers are not in the PDF.
 
 ### The legend
 
@@ -189,6 +229,7 @@ Everything stays in your browser, on this device.
   for one) loads, and the field is ignored.
 - **Photos.** The file of each photo is kept in IndexedDB, so a reload brings the list and the
   photo on screen back. A photo stays until you delete it. Nothing is uploaded.
+- **Print PDF.** The sheet (Auto, A4, A3 or Letter), Tile or Fit, and the footer switch.
 - **View.** Each photo keeps its own zoom and pan. The picture can be moved until at most 500 px of
   empty stage shows beyond any edge. On a touch screen, two fingers pinch to zoom and move.
 
@@ -236,6 +277,7 @@ file -> browser decoder -> RGBA pixels -> layers worker (wasm Photo) -> layer pi
 | Photo list | `app/web/src/features/photos/` | The photos on this device (IndexedDB), search, thumbs. |
 | Picker | `app/web/src/features/picker/` | The color picker: reads the shown picture and gives a paint recipe (TypeScript, one color at a time; the pixel work stays in the core). |
 | Tools | `app/web/src/features/tools/` | The settings (start values and ranges) and the pop-up cards of the bottom bar. |
+| Print | `app/web/src/features/print/` | Print PDF: `layout.ts` (the pages in cm: sheet, tiles, marks, Grid lines), `pdf.ts` and `font.ts` (the PDF written by hand, Helvetica), `render.ts` (the picture as a JPEG, the save), `PrintCard.tsx`. |
 | Shared UI | `app/web/src/ui/`, `lib/`, `styles/` | Fields, icons, the logo, storage helpers, the theme. |
 
 The import rule: `ui/` and `lib/` import no feature. A feature imports `ui/`, `lib/` and `draw/`.

@@ -44,7 +44,7 @@ How the Atelier web app looks and behaves, as rules. What each control does is i
   sits on the panel. With the panel hidden it is the whole window. The panel's right edge plus its gap is
   `--free-left`, set in `StageArea.tsx`.
 - **The bottom bar** sits at the bottom center of the free stage and shows only while a photo is
-  open. Left to right: See photo | Base, Grid | Zoom | Color picker, My paints. Thin
+  open. Left to right: See photo | Base, Grid | Zoom | Color picker, My paints | Print PDF. Thin
   lines split the groups. The bar does not move.
 - **Pop-up cards.** A bar button opens its card above the button. One card is open at a time. A
   second press, Esc or a press outside closes it. A drag on the photo pans and keeps the card open.
@@ -81,6 +81,10 @@ How the Atelier web app looks and behaves, as rules. What each control does is i
   `aria-pressed`.
 - **The zoom menu** holds Fit, 100% and 200%, and shows the zoom now on its button.
 - **A blocked button** stays visible, dimmed, with a tip that says why.
+- **Print PDF** (`tool-print`) is a plain button with a card: Sheet (a `Segment`: Auto, A4, A3,
+  Letter), Too big (a `Segment`: Tile, Fit; only when the picture does not fit the sheet), the
+  Footer switch, a thin line, a small preview of the first page, the fact line, the dpi line (in
+  the warning color under 150 dpi) and the Save PDF button at full width.
 - **Toggles without a card**: See photo and the color picker. **My paints** (`tool-paints`) is a
   plain button with a card: a checkbox list of paint tubes (`paint-<id>`), `paints-reset`,
   `paints-count`. White and black are ticked and disabled.
@@ -131,12 +135,13 @@ Browser tests find every control by `data-testid`. To find a real id:
 
 | Thing | Id |
 |---|---|
-| A bar button | `tool-<tool>`: `tool-base`, `tool-grid`, `tool-picker` |
+| A bar button | `tool-<tool>`: `tool-base`, `tool-grid`, `tool-picker`, `tool-paints`, `tool-print` |
 | A split button | `group-<tool>` holds `toggle-<tool>` (the switch) and `tool-<tool>` (the chevron) |
 | The open card | `tool-popup` with `data-tool`, and its body `tools` |
 | An opacity slider | `opacity-<layer>`: `opacity-grid` (the Base has none) |
 | A setting | `<part>-<setting>`: `values-detail`, `grid-step`, `shapes-detail`, `shapes-mixes`, `shapes-numbers` (a switch), `charcoal-style`, `charcoal-grain`, `charcoal-edges`, `charcoal-smudge` |
 | The Shapes fact line, and its numbers on the stage | `shapes-facts`; `shape-numbers` holds one `shape-number` for each number shown |
+| The Print PDF card | `print-<thing>`: `print-sheet`, `print-mode`, `print-footer`, `print-preview`, `print-fact`, `print-dpi`, `print-save`, `print-done`, `print-error` |
 | The paper block of the Grid card | `size-<thing>`: `size-preset`, `size-width`, `size-height`, `size-cut` (the cut switch), `size-fact` |
 | A tab | `<card>-tab-<id>` (no card has tabs now) |
 | One of many in a row | one id for each item, and a `data-*` for which: `size-preset` with `data-preset` |

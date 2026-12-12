@@ -46,6 +46,7 @@ Then open http://localhost:5173/. More commands: [CONTRIBUTING.md](CONTRIBUTING.
 | 🌗 **Values** | The photo in 2 to 5 flat tones, each named as a Munsell value (V1 dark to V9 light). Five presets: Notan, Three, Five, Families and Gray (a plain gray picture). Press a tone to get the paint mix for it. |
 | 🎨 **Shapes** | The photo cut into flat shapes you paint one by one, each in one of a few paint mixes. The mixes are numbered on the shapes, like paint by numbers. |
 | 📐 **Grid** | Squares of a whole number of cm on your paper, to copy proportions, with letters and numbers on the edges. A light line with a thin dark edge stays visible on any part of the photo. |
+| 🖨️ **Print PDF** | The picture at its real size in cm on A4, A3 or Letter, with a crisp Grid, cut marks and a dpi check. A big paper is split into tiles to glue, or fitted to one page. |
 | 🗂️ **Your photo list** | Every photo you add stays in the list, with its own zoom. Newest first, with search. |
 | 🔒 **Private by design** | The photo is decoded and drawn on your device. No upload, no analytics, no account. |
 | 🦀 **One Rust core** | All pixel work is Rust compiled to wasm. The same photo gives the same bytes every time. |
@@ -61,6 +62,7 @@ The bottom bar holds everything.
 | **Grid** | Turn the see-through grid on and set it, and pick your paper or canvas, so the squares are whole cm on it. One card opens at a time; `Esc` closes it. |
 | **Zoom** | Fit, 100% or 200%. A double click toggles Fit and 100%. |
 | **Color picker** | Point at the photo to get a mix of your paints for that color (you tick the tubes you own). |
+| **Print PDF** | Save a PDF of the picture at its true size in cm, ready to print at 100%. |
 | `[` | Hide or show the photo list. |
 
 Every control, one by one: [docs/web-app.md](docs/web-app.md).

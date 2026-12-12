@@ -205,6 +205,7 @@ export default function StageArea(p: {
 							setPicking(on);
 							if (!on) p.onPicked(null);
 						}}
+						print={{ photo, name: p.facts.name }}
 					/>
 				)}
 				{photo && (

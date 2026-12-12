@@ -6,6 +6,7 @@
 // The picker has no card: it is a toggle, and its mix card follows the mouse over the photo
 // (`features/picker`). My paints (a palette button next to it) opens a card where the painter ticks the
 // tubes they own; the picker mixes only from those. The zoom button shows the zoom now; its menu has Fit, 100% and 200%.
+// Print PDF, last, opens a card that saves the picture at its true size in cm (`features/print`).
 // The bar is fixed at the bottom center of the free stage (the stage right of the open panel).
 import { Button, Dropdown, Label } from "@heroui/react";
 import {
@@ -25,8 +26,10 @@ import Popup from "./Popup";
 
 /** The card of My paints holds the paint catalogue, so it loads when it is first opened. */
 const PaintsMenu = lazy(() => import("@/features/picker/PaintsMenu"));
+/** The Print PDF card holds the PDF writer, so it loads when it is first opened. */
+const PrintCard = lazy(() => import("@/features/print/PrintCard"));
 
-type Open = StageId | "paints" | null;
+type Open = StageId | "paints" | "print" | null;
 
 /** The icon of each base, so the Base button shows the base now on show. */
 const BASE_ICON: Record<Look["base"]["kind"], IconName> = {
@@ -57,6 +60,8 @@ export default function StageBar(p: {
 	/** A color just held from the legend: the open card gives way to the picker card. */
 	picked: unknown;
 	onPicking: (on: boolean) => void;
+	/** The photo as the stage shows it and its name, for Print PDF. */
+	print: { photo: ImageData; name: string };
 }) {
 	const [open, setOpen] = useState<Open>(null);
 	// the See photo press finished on the button (not left or cancelled)
@@ -265,6 +270,34 @@ export default function StageBar(p: {
 							}
 						>
 							<PaintsMenu />
+						</Suspense>
+					</LoadBoundary>
+				</Popup>
+				<span className="h-5 w-px bg-separator" />
+				<Popup
+					id="print"
+					title="Print PDF"
+					open={open === "print"}
+					onOpenChange={(o) => {
+						setOpen(o ? "print" : open === "print" ? null : open);
+					}}
+					button={{
+						icon: "printer",
+						label: "Print PDF",
+						tip: "Print PDF: the picture at its true size in cm",
+						testid: "tool-print",
+					}}
+				>
+					<LoadBoundary>
+						<Suspense
+							fallback={<p className="p-2 text-xs text-muted">Loading...</p>}
+						>
+							<PrintCard
+								photo={p.print.photo}
+								name={p.print.name}
+								size={p.size}
+								look={p.look}
+							/>
 						</Suspense>
 					</LoadBoundary>
 				</Popup>

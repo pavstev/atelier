@@ -33,6 +33,9 @@ guesses from the window size. The block "The Mac app (Tauri)" at the end of
 - the legend is the same column at the right edge of the stage as in the browser (no button, no
   Mac-only branch);
 - the window remembers its size and place; the Tauri drop handler is off so the page takes drops.
+- the window is made in `main.rs` (`create: false` in the config) so it can take downloads: a saved
+  file, such as a Print PDF, goes to the Downloads folder under its own name (a number is added
+  when that name is taken). Without the download handler the web view drops the file.
 
 ## The status pill
 

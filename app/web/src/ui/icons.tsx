@@ -33,6 +33,7 @@ const ICONS = {
 	right: "M6 3l5 5-5 5",
 	folder: "M2 4.5h4l1.5 1.5H14v7H2z",
 	move: "M2.5 8h8M7.5 5l3 3-3 3M13.5 3.5v9",
+	printer: "M4.5 6V2.5h7V6M4.5 11.5h-2v-5.5h11v5.5h-2M4.5 9.5h7v4h-7z",
 } as const;
 
 export type IconName = keyof typeof ICONS;

@@ -15,6 +15,8 @@ export const KEYS = {
 	sizes: "atelier-web-sizes",
 	/** The paints the painter owns (the My paints menu): a list of paint ids. */
 	paints: "atelier-web-paints",
+	/** The Print PDF choice: the sheet, Tile or Fit, and the footer switch. */
+	print: "atelier-web-print",
 	/** Stored files that no photo of the list owned, and when they were first seen so (`store/orphans.ts`). */
 	orphans: "atelier-web-orphans",
 } as const;

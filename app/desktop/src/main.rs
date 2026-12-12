@@ -1,4 +1,6 @@
 // Starts the Atelier window; it remembers its size and place between runs. All the work is in the web app and the Rust core (wasm) inside it. One native command: the battery text for the full screen status pill.
+// The window is made here, not by the config, so it can take downloads: a saved file (Print PDF)
+// goes to the Downloads folder under its own name. Without the handler the web view drops it.
 
 use std::io::Read;
 use std::process::{Command, Stdio};
@@ -50,6 +52,21 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .invoke_handler(tauri::generate_handler![battery])
+        .setup(|app| {
+            let config = app
+                .config()
+                .app
+                .windows
+                .iter()
+                .find(|w| w.label == "main")
+                .cloned()
+                .ok_or("tauri.conf.json has no main window")?;
+            tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
+                // allow every download; wry saves it in Downloads and never overwrites a file
+                .on_download(|_, _| true)
+                .build()?;
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("could not start Atelier");
 }
