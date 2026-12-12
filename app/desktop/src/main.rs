@@ -48,9 +48,47 @@ fn read_battery() -> Option<String> {
     }
 }
 
+/// Asks GitHub for a newer version. When there is one, asks the owner in a native dialog. Yes
+/// downloads, installs and restarts. No network, a bad answer or any error: it does nothing, and
+/// the page never hears of it. One request to GitHub; no photo or setting is sent.
+async fn check_for_update(app: tauri::AppHandle) {
+    let _ = try_update(app).await;
+}
+
+async fn try_update(app: tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+    use tauri_plugin_updater::UpdaterExt;
+
+    let Some(update) = app.updater()?.check().await? else {
+        return Ok(());
+    };
+    let text = format!(
+        "Atelier {} is ready. Install it and restart?",
+        update.version
+    );
+    let (ask, mut answer) = tauri::async_runtime::channel(1);
+    app.dialog()
+        .message(text)
+        .title("Atelier update")
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            "Install and restart".into(),
+            "Not now".into(),
+        ))
+        .show(move |yes| {
+            let _ = ask.try_send(yes);
+        });
+    if answer.recv().await != Some(true) {
+        return Ok(());
+    }
+    update.download_and_install(|_, _| {}, || {}).await?;
+    app.restart()
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![battery])
         .setup(|app| {
             let config = app
@@ -65,6 +103,8 @@ fn main() {
                 // allow every download; wry saves it in Downloads and never overwrites a file
                 .on_download(|_, _| true)
                 .build()?;
+            // after the window exists; off the main thread, so the window never waits for the network
+            tauri::async_runtime::spawn(check_for_update(app.handle().clone()));
             Ok(())
         })
         .run(tauri::generate_context!())

@@ -72,3 +72,8 @@ description = "Build the Mac app (Tauri) to app/desktop/target/release/bundle/ma
 depends = ["web:build"]
 dir = "app/desktop"
 run = "cargo tauri build"
+
+[tasks."desktop:release"]
+description = "Build the signed Mac update (dmg, .app.tar.gz, latest.json) and print the gh release command; publishes nothing"
+depends = ["web:build"]
+run = "bash scripts/desktop-release.sh"

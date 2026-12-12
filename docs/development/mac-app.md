@@ -11,8 +11,38 @@ mise run desktop:build        # builds the web app, then the app
 cp -R app/desktop/target/release/bundle/macos/Atelier.app /Applications/
 ```
 
+The build also makes a disk image, `app/desktop/target/release/bundle/dmg/Atelier_<version>_aarch64.dmg`.
+Open it and drag Atelier to Applications.
+
 Needs the tools `mise install` gives, plus `cargo install tauri-cli --version "^2"`. The app is signed
-ad hoc only: no developer certificate, no notarization.
+ad hoc only: no developer certificate, no notarization. The first start of a downloaded copy needs
+a right click, Open.
+
+## Updates
+
+On start the app asks GitHub for `latest.json` of the newest release. When the version there is
+newer, a native dialog asks "Atelier <version> is ready. Install it and restart?". Yes downloads the
+update, installs it and restarts. No, no network or any error: nothing happens, and the page is
+never told. The code is `check_for_update` in `app/desktop/src/main.rs`; the endpoint and the public
+key are under `plugins.updater` in `app/desktop/tauri.conf.json`.
+
+The update is signed with a Tauri key (not an Apple certificate). The private key is
+`~/.tauri/atelier-updater.key`, the public key is in the config. Keep the private key and its
+password safe: an app that holds this public key takes only updates signed with that key.
+
+To release an update:
+
+1. Raise the version in `app/desktop/tauri.conf.json` and `app/desktop/Cargo.toml` (the same number).
+2. Put `export TAURI_SIGNING_PRIVATE_KEY_PASSWORD=...` in `~/.config/zsh/local.zsh` and open a new shell.
+3. `mise run desktop:release`. It builds the web app and the signed app, then writes `latest.json`.
+   It publishes nothing.
+4. Run the `gh release create` command it prints. It uploads the dmg, `Atelier.app.tar.gz` and
+   `latest.json` as release `v<version>`.
+
+`bundle.createUpdaterArtifacts` stays off in the config, so `mise run desktop:build` works with no
+key. Only `scripts/desktop-release.sh` turns it on, for one build.
+
+Privacy: the update check is one request to GitHub on start. No photo and no setting is sent.
 
 ## How the page knows
 
