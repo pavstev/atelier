@@ -106,9 +106,8 @@ export const linearOf = (c: number) => {
 export const encodeOf = (v: number) =>
 	(v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055) * 255;
 
-/** XYZ of an sRGB color. */
-export function xyzOfRgb([r, g, b]: Rgb): Lab {
-	const [lr, lg, lb] = [linearOf(r), linearOf(g), linearOf(b)];
+/** XYZ of a linear-light sRGB color (each channel 0 to 1, or more for a color past the screen). */
+export function xyzOfLinear([lr, lg, lb]: Lab): Lab {
 	return [
 		0.4124564 * lr + 0.3575761 * lg + 0.1804375 * lb,
 		0.2126729 * lr + 0.7151522 * lg + 0.072175 * lb,
@@ -116,11 +115,22 @@ export function xyzOfRgb([r, g, b]: Rgb): Lab {
 	];
 }
 
+/** XYZ of an sRGB color. */
+export const xyzOfRgb = ([r, g, b]: Rgb): Lab =>
+	xyzOfLinear([linearOf(r), linearOf(g), linearOf(b)]);
+
+/** The linear-light sRGB color (not clipped) of an XYZ color. */
+export function linearOfXyz([x, y, z]: Lab): Lab {
+	return [
+		3.2404542 * x - 1.5371385 * y - 0.4985314 * z,
+		-0.969266 * x + 1.8760108 * y + 0.041556 * z,
+		0.0556434 * x - 0.2040259 * y + 1.0572252 * z,
+	];
+}
+
 /** The sRGB color (whole numbers, clipped to the screen) of an XYZ color. */
-export function rgbOfXyz([x, y, z]: Lab): Rgb {
-	const lr = 3.2404542 * x - 1.5371385 * y - 0.4985314 * z;
-	const lg = -0.969266 * x + 1.8760108 * y + 0.041556 * z;
-	const lb = 0.0556434 * x - 0.2040259 * y + 1.0572252 * z;
+export function rgbOfXyz(xyz: Lab): Rgb {
+	const [lr, lg, lb] = linearOfXyz(xyz);
 	const c = (v: number) =>
 		Math.round(Math.min(255, Math.max(0, encodeOf(Math.max(0, v)))));
 	return [c(lr), c(lg), c(lb)];

@@ -71,14 +71,45 @@ Left to right:
      absorption and scattering (Kubelka-Munk), and the result is read under daylight. How it works,
      the sources and the limits: [research/2026-11-13-acrylic-paint-spectra.md](research/2026-11-13-acrylic-paint-spectra.md).
    - The spectra are typical shapes of each pigment, not measurements of your tubes, so the recipe
-     is a good start and not a promise. Test it on your palette. The paints are in `PAINTS` in
-     `app/web/src/features/picker/paints.ts`.
+     is a good start and not a promise. Test it on your palette, or fit a tube to your own swatches
+     (Calibrate, below). The paints are in `PAINTS` in `app/web/src/features/picker/paints.ts`.
    - **My paints.** The palette button next to the pipette opens a card with about 28 common
      acrylic tubes in families (yellows, earths, blues, greens and more), each with its color and a
      checkbox. Tick the tubes you own. The recipe then uses only those, with at most three paints
      (a skin color may use four). A tube that is close to the color comes first (yellow ochre for a
      tan), because a recipe with fewer paints costs less. White and black are always on. "Start set"
      goes back to the six. The choice is saved on this device and nothing leaves it.
+   - **Calibrate a paint.** The spectra above are typical, so a tube of yours may be a little
+     off. The bottom of the My paints card fits one tube to a photo of swatches. Photograph, in
+     one even light, a patch of bare white paper, a thick swatch of the paint alone and the same
+     paint mixed with white at a known ratio, and open that photo here. Then:
+     1. Pick the paint and the ratio of paint to white by volume (1:1, 1:4 or 1:9).
+     2. Press **Take paper**, then click the bare paper on the photo. Do the same with **Take
+        paint** (the swatch of paint alone) and **Take paint + white** (the mix). A Take turns the
+        color picker on, if it was off, and waits for your click; Esc stops the wait. The color is
+        read from the bare photo, whatever the base is, as the average of the same small patch
+        the picker uses.
+     3. A click on the photo shuts the card (as for every card). The calibration then docks at the
+        bottom right of the stage, in place of a held color card, and goes on from there: the
+        Take buttons, the result, **Save**, and a close button. While it is open, a click on the
+        photo only takes a waiting sample.
+     4. With all three samples in, the card shows each color three ways, **Photo** (the sample,
+        white balanced), **Before** (the catalogue paint) and **After** (the fitted paint), and
+        the color difference left (CIEDE2000; under 1 cannot be seen).
+     5. **Save** keeps the fit for that paint on this device; the picker and the mix advice use it
+        at once, and the paint shows "calibrated" in the list. **Reset this paint** takes it away
+        and the paint is the catalogue paint again. **Clear samples** empties the three samples.
+
+     How the fit works: the paper sample sets a white balance (a gain per color channel in linear
+     light, so the paper becomes the white of the model). The paint keeps the shape of its
+     spectrum, which is multiplied by a smooth bend of three numbers (blue, green and red) so the
+     masstone matches the sample, and its tinting strength is searched so the mix with white matches
+     the tint sample; a last step settles the four numbers on both colors together. The code is
+     `calibrate.ts` and `fit.ts` in `app/web/src/features/picker/`. White is the reference and
+     cannot be calibrated. A color that a photo cannot hold (a very saturated yellow or blue is
+     clipped by the screen) is matched as near as the photo allows. A sample that cannot be used (a
+     paper darker than the paint, a paper that is not white, a dark paper) gets a plain message and
+     no fit. The fits are saved under one key (`KEYS.paintFits`); nothing leaves the device.
 5. **Print PDF.** A printer button, last in the bar. Its card makes a PDF of what the stage shows
    (the base, plus the Grid and its labels when the Grid is on) at its real size in cm, so a print
    at 100% gives the paper of the Grid card. See [Print PDF](#print-pdf).
@@ -338,6 +369,9 @@ The import rule: `ui/` and `lib/` import no feature. A feature imports `ui/`, `l
 - **The look** (base, Grid and their knobs) is saved in `localStorage` as one record.
 - **The layout** (the panel width, the panel hidden) is a second record, so a panel drag never
   rewrites the knobs.
+- **My paints** (the tubes you own) and **the paint fits** (the calibration of each tube, see
+  Calibrate a paint) are two more small records. A bad fit entry is dropped, so that tube goes back
+  to the catalogue.
 - **Photos.** The file of each photo is in IndexedDB. The list and previews are small records next
   to it. Zoom and pan are saved for each photo.
 - Every saved value is read back through a cleaner. A missing or wrong value falls back to the

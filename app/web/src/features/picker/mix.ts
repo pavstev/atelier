@@ -9,8 +9,12 @@
 // The search uses only the paints of the choice it is given ("My paints", `paintbox.ts`); white and
 // black are always in it. Skin is the one special case: it is mixed without black first (black
 // turns skin gray), and a skin string gives a warm, a same and a cool mix of one lightness.
+// A paint may carry a calibration (`fit.ts`, made from a photo of swatches by `calibrate.ts`): its
+// spectrum is bent and its strength replaced. `setFits` applies a list of them; every search reads
+// the paints through that, so a recipe always uses the fitted paints.
 // One color goes in and one recipe comes out; no photo data lives here.
-import { PAINTS, type PaintId } from "./paints";
+import { type Fits, fittedSpectrum } from "./fit.ts";
+import { PAINTS, type PaintId } from "./paints.ts";
 import {
 	BANDS,
 	D65_WHITE,
@@ -24,7 +28,7 @@ import {
 	rgbOfXyz,
 	surface,
 	xyzOf,
-} from "./spectral";
+} from "./spectral.ts";
 
 export type { PaintId };
 export { PAINTS, type Rgb };
@@ -78,12 +82,63 @@ export const STARTER: readonly PaintId[] = PAINTS.slice(0, 6).map((p) => p.id);
 
 /** The absorption K of each paint at each band, from its inside reflectance and its strength. It is
  * laid out band by band (`K[b * P + i]`), so the sum over the paints of a band reads one run. */
-const K = Float64Array.from({ length: N * P }, (_, n) => {
-	const p = PAINTS[n % P] as (typeof PAINTS)[number];
-	return ksOf(p.spectrum[Math.floor(n / P)] as number) * p.strength;
-});
+let K = new Float64Array(N * P);
 /** The scattering S of each paint: its strength, the same at every band. */
-const S = PAINTS.map((p) => p.strength);
+let S: number[] = [];
+
+/** Fills K and S from the catalogue and the fits. */
+function build(fits: Fits) {
+	const spectra = PAINTS.map((p) => {
+		const f = fits[p.id];
+		return f ? fittedSpectrum(p.spectrum, f) : p.spectrum;
+	});
+	S = PAINTS.map((p) => fits[p.id]?.strength ?? p.strength);
+	K = Float64Array.from(
+		{ length: N * P },
+		(_, n) =>
+			ksOf((spectra[n % P] as readonly number[])[Math.floor(n / P)] as number) *
+			(S[n % P] as number),
+	);
+}
+build({});
+
+/** Uses these calibrations of paints (`fit.ts`) from now on; `{}` is the catalogue as it is. The
+ * answers kept for the last colors and the first-search grids are dropped. White is never fitted:
+ * it is the reference of the screen white. */
+export function setFits(fits: Fits) {
+	build(fits);
+	grids.clear();
+	mixes.map.clear();
+	strings.map.clear();
+}
+
+/** One layer of a mix for `seenXyz`: a spectrum (the inside reflectance), a strength and a share. */
+export type Layer = {
+	spectrum: ArrayLike<number>;
+	strength: number;
+	share: number;
+};
+
+/** The color, as CIE XYZ judged against the white paint, of any mix of layers: the same law as the
+ * search uses (K and S add by share, Kubelka-Munk, then the surface), but with spectra and
+ * strengths given, not read from the catalogue. The fitter uses it to try a bent spectrum. */
+export function seenXyz(layers: readonly Layer[]): Lab {
+	let s = 0;
+	for (const l of layers) s += l.share * l.strength;
+	const r = new Float64Array(N);
+	for (let b = 0; b < N; b++) {
+		let k = 0;
+		for (const l of layers)
+			k += l.share * ksOf(l.spectrum[b] as number) * l.strength;
+		r[b] = surface(kubelkaMunk(k, s));
+	}
+	const xyz = xyzOf(r);
+	return [
+		xyz[0] * (FACTOR[0] as number),
+		xyz[1] * (FACTOR[1] as number),
+		xyz[2] * (FACTOR[2] as number),
+	];
+}
 
 const spectrumBuf = new Float64Array(N);
 const inMix = new Int8Array(P);

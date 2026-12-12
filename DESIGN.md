@@ -87,7 +87,19 @@ How the Atelier web app looks and behaves, as rules. What each control does is i
   the warning color under 150 dpi) and the Save PDF button at full width.
 - **Toggles without a card**: See photo and the color picker. **My paints** (`tool-paints`) is a
   plain button with a card: a checkbox list of paint tubes (`paint-<id>`), `paints-reset`,
-  `paints-count`. White and black are ticked and disabled.
+  `paints-count`. White and black are ticked and disabled. A calibrated tube shows `paint-fit-<id>`.
+  Below the list is the **Calibrate** part (`calibrate-panel`, see [docs/web-app.md](docs/web-app.md)):
+  the paint (`calibrate-paint`, a native select, since a list of 27 names fits no `Segment`), the
+  mixing ratio (`calibrate-ratio`, a `Segment`), three Take buttons (`calibrate-take-paper`,
+  `calibrate-take-paint`, `calibrate-take-tint`, with `data-armed` and `data-taken`), a swatch of each
+  sample (`calibrate-taken-<kind>`, with `data-color`), `calibrate-hint`, `calibrate-message` (a plain
+  refusal), the result (`calibrate-result`, and for `masstone` and `tint` a `calibrate-compare-<part>`
+  with `calibrate-sample-<part>`, `calibrate-before-<part>`, `calibrate-after-<part>` and
+  `calibrate-error-<part>`), `calibrate-status` (`data-saved`), `calibrate-save`, `calibrate-reset` and
+  `calibrate-clear`. A Take waits for the next click on the photo. A click on the photo shuts the
+  card, so the same panel docks at the bottom right of the stage like a held picker card
+  (`calibrate-dock`, with `calibrate-close`); it is never shown twice at once. While it is open, a
+  click on the photo only takes a waiting sample.
 
 ## Inside a card
 
@@ -118,6 +130,7 @@ Pick the control by the number and the length of the options. The controls are i
 | many on/off items | chips: toggle buttons with `aria-pressed` |
 | a number in a range | `Knob`, a slider that shows its value |
 | a size in cm | `NumberBox` |
+| one of many names (more than about 10) | a native `select` with groups (the paint of Calibrate) |
 | a color | `ColorField` |
 
 ## Words
@@ -141,6 +154,7 @@ Browser tests find every control by `data-testid`. To find a real id:
 | An opacity slider | `opacity-<layer>`: `opacity-grid` (the Base has none) |
 | A setting | `<part>-<setting>`: `values-detail`, `grid-step`, `shapes-detail`, `shapes-mixes`, `shapes-numbers` (a switch), `charcoal-style`, `charcoal-grain`, `charcoal-edges`, `charcoal-smudge` |
 | The Shapes fact line, and its numbers on the stage | `shapes-facts`; `shape-numbers` holds one `shape-number` for each number shown |
+| The Calibrate part of the My paints card | `calibrate-<thing>`: `calibrate-paint`, `calibrate-ratio`, `calibrate-take-<kind>` (`paper`, `paint`, `tint`), `calibrate-taken-<kind>`, `calibrate-result`, `calibrate-save`, `calibrate-reset`, `calibrate-dock` |
 | The Print PDF card | `print-<thing>`: `print-sheet`, `print-mode`, `print-footer`, `print-preview`, `print-fact`, `print-dpi`, `print-save`, `print-done`, `print-error` |
 | The paper block of the Grid card | `size-<thing>`: `size-preset`, `size-width`, `size-height`, `size-cut` (the cut switch), `size-fact` |
 | A tab | `<card>-tab-<id>` (no card has tabs now) |

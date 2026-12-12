@@ -9,7 +9,7 @@
 // it), earths rise slowly, ultramarine reflects blue and some deep red, phthalo blue is a narrow
 // blue peak, carbon black is flat and dark. To fit your own tubes, change a spectrum or a
 // `strength` below.
-import { BANDS } from "./spectral";
+import { BANDS } from "./spectral.ts";
 
 export type PaintId = string;
 

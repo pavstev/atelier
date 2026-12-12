@@ -2,18 +2,29 @@
 // catalogue (`paints.ts`) by family, each tube with its color and name and a checkbox. The painter
 // ticks the tubes they own; the picker's mix advice then uses only those (`mix.ts`, at most three per
 // recipe). White and black are always on. The choice is saved on this device (`paintbox.ts`).
+// Below the list is the Calibrate part (`CalibratePanel.tsx`): it fits a tube to a photo of swatches.
 // This card is a lazy chunk: it holds the catalogue and the color model for the dots.
 import { Button } from "@heroui/react";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import CalibratePanel from "./CalibratePanel";
 import { css } from "./color";
+import { useFits } from "./fitbox";
 import { masstone, PAINTS, STARTER } from "./mix";
 import { ALWAYS, setMyPaints, useMyPaints } from "./paintbox";
 import { FAMILIES } from "./paints";
+import { host } from "./session";
 
 export default function PaintsMenu() {
 	const mine = useMyPaints();
-	// the color of each tube on its own, as the picker card shows it
-	const dots = useMemo(() => PAINTS.map((_, i) => css(masstone(i))), []);
+	const fits = useFits();
+	// the color of each tube on its own, as the picker card shows it (a calibrated tube as fitted)
+	// biome-ignore lint/correctness/useExhaustiveDependencies: `fits` changes what `masstone` reads
+	const dots = useMemo(() => PAINTS.map((_, i) => css(masstone(i))), [fits]);
+	// the docked calibration card stays away while this card shows the same controls
+	useEffect(() => {
+		host(true);
+		return () => host(false);
+	}, []);
 	const toggle = (id: string, on: boolean) =>
 		setMyPaints(on ? [...mine, id] : mine.filter((x) => x !== id));
 	const extra = mine.filter(
@@ -70,6 +81,14 @@ export default function PaintsMenu() {
 								/>
 								<span className="min-w-0 flex-1 truncate">{paint.name}</span>
 								{fixed && <span className="text-muted">always on</span>}
+								{fits[paint.id] && (
+									<span
+										data-testid={`paint-fit-${paint.id}`}
+										className="text-muted"
+									>
+										calibrated
+									</span>
+								)}
 							</label>,
 						];
 					})}
@@ -80,6 +99,9 @@ export default function PaintsMenu() {
 					? "Only white and black are on."
 					: `${extra} more ${extra === 1 ? "paint" : "paints"} on, besides white and black.`}
 			</p>
+			<div className="border-t border-separator pt-2">
+				<CalibratePanel where="card" />
+			</div>
 		</div>
 	);
 }

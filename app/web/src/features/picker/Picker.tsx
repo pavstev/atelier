@@ -10,6 +10,9 @@
 // its skin string (a warm and a cool mix), and every held card says that acrylic dries darker. Esc
 // lets it go. A swatch of the Values or Shapes legend holds its color in the card too.
 // The card reads the shown picture, whatever the base is. A drag still moves the photo.
+// A calibration (`CalibratePanel.tsx`, `session.ts`) takes over the clicks: a Take button waits for a
+// click, which gives the color of the bare photo there; no recipe card shows, and the calibration
+// card docks at the bottom right in place of a held card (unless the My paints card shows it).
 // Keyboard: the stage takes the focus, the arrow keys move the probe (Shift for big steps) and
 // Enter holds the color. A screen reader hears the held recipe as a status message.
 import {
@@ -18,13 +21,16 @@ import {
 	useEffectEvent,
 	useId,
 	useLayoutEffect,
+	useMemo,
 	useRef,
 	useState,
 } from "react";
 import type { Layers } from "@/features/tools/settings";
 import { IconButton } from "@/ui/icons";
 import { ARROWS, tapListeners } from "@/ui/pointer";
+import CalibratePanel from "./CalibratePanel";
 import { css, hex, ink, munsellValue } from "./color";
+import { useFits } from "./fitbox";
 import {
 	type Mix,
 	masstone,
@@ -37,6 +43,7 @@ import {
 } from "./mix";
 import { useMyPaints } from "./paintbox";
 import { colorAround } from "./sample";
+import { disarm, getSession, give, useSession } from "./session";
 
 /** A color held from outside the photo (a legend swatch), with its name for the card. */
 export type Fixed = { rgb: Rgb; label: string };
@@ -115,6 +122,14 @@ export default function Picker(p: {
 	const helpId = useId();
 	// the paints the painter owns ("My paints"): the recipe uses only these
 	const mine = useMyPaints();
+	// the calibrations of the paints: the dots of the card follow them, and a recipe is read on them
+	const fits = useFits();
+	// biome-ignore lint/correctness/useExhaustiveDependencies: `fits` changes what `masstone` reads
+	const dots = useMemo(() => PAINTS.map((_, i) => masstone(i)), [fits]);
+	// a calibration under way (`session.ts`): a click takes a sample, and its card docks here
+	const session = useSession();
+	const calibrating = session.open;
+	const dockShown = calibrating && !session.hosted;
 	const card = useRef<HTMLDivElement>(null);
 	// the mouse or the keyboard probe, in px from the top left of the box
 	const [mouse, setMouse] = useState<Spot | null>(null);
@@ -136,6 +151,17 @@ export default function Picker(p: {
 		onFixed(null);
 	};
 	const holdAt = (s: Spot) => {
+		// a calibration: the click takes the sample that waits for it, from the bare photo, and holds
+		// no card; with none waiting, a click does nothing until the calibration is closed
+		const now = getSession();
+		if (now.open) {
+			if (now.armed) {
+				const at = toPhoto(s);
+				const c = colorAround(photo, layers, true, at.x, at.y, radius());
+				if (c) give(now.armed, c);
+			}
+			return;
+		}
 		setPin({ ...toPhoto(s), r: radius() });
 		onFixed(null);
 		setCopied(null);
@@ -152,7 +178,9 @@ export default function Picker(p: {
 		holdAt({ x: e.clientX - r.left, y: e.clientY - r.top });
 	});
 	const onEsc = useEffectEvent((e: KeyboardEvent) => {
-		if (e.key === "Escape" && (pin || fixed)) release();
+		if (e.key !== "Escape") return;
+		if (getSession().armed) disarm();
+		else if (pin || fixed) release();
 	});
 	// the probe keys are read on the stage itself, before the page shortcuts (which move the photo)
 	const onKey = useEffectEvent((e: KeyboardEvent, el: HTMLElement) => {
@@ -245,7 +273,13 @@ export default function Picker(p: {
 	let at: Spot | null = null;
 	let ring = 0;
 	let title = "Paint mix";
-	if (fixed) {
+	if (calibrating) {
+		// no recipe card while a calibration takes the clicks: only the ring shows where a click lands
+		if (mouse) {
+			at = mouse;
+			ring = PATCH_PX;
+		}
+	} else if (fixed) {
 		color = fixed.rgb;
 		title = `Paint mix · ${fixed.label}`;
 	} else if (pin) {
@@ -259,7 +293,7 @@ export default function Picker(p: {
 		ring = PATCH_PX;
 	}
 	const mix = color ? mixFor(color, mine) : null;
-	const pinned = pin !== null || fixed !== null;
+	const pinned = !calibrating && (pin !== null || fixed !== null);
 	// a held skin color also has its skin string (the memory in `mix.ts` keeps it between renders)
 	const skin = pinned && color && mix?.skin ? skinString(color, mine) : null;
 	const summary =
@@ -280,7 +314,7 @@ export default function Picker(p: {
 	}, [box]);
 	// a held card sits at the bottom right, on the baseline of the bar; when the bar reaches under
 	// it (a narrow stage) it sits a gap above the bar instead, so it never covers the bar
-	const docked = pinned && color !== null;
+	const docked = dockShown || (pinned && color !== null);
 	useLayoutEffect(() => {
 		const el = box.current;
 		const bar = document.querySelector('[data-testid="stage-bar"]');
@@ -308,7 +342,7 @@ export default function Picker(p: {
 	const room = box.current;
 	let style: React.CSSProperties | null = null;
 	if (docked) style = { right: DOCK_RIGHT, bottom: dockBottom };
-	else if (at) {
+	else if (at && color) {
 		const left =
 			room && at.x + GAP + CARD_W > room.clientWidth
 				? at.x - GAP - CARD_W
@@ -365,10 +399,24 @@ export default function Picker(p: {
 					}}
 				/>
 			)}
+			{dockShown && style && (
+				// biome-ignore lint/a11y/useSemanticElements: a floating card, not a form group
+				<div
+					ref={card}
+					role="group"
+					aria-label="Calibrate a paint"
+					data-testid="calibrate-dock"
+					className="floating-card pointer-events-auto absolute flex w-76 flex-col gap-2 overflow-y-auto rounded-(--radius-card) p-3 text-xs outline-none"
+					style={style}
+				>
+					<CalibratePanel where="dock" />
+				</div>
+			)}
 			{color && mix && style && (
 				<Card
 					ref={card}
 					color={color}
+					dots={dots}
 					mix={mix}
 					mine={mine}
 					skin={skin}
@@ -384,12 +432,11 @@ export default function Picker(p: {
 	);
 }
 
-/** The dot and bar color of each paint: the paint on its own, as the model sees it. */
-const DOTS = PAINTS.map((_, i) => masstone(i));
-
 function Card(p: {
 	ref: RefObject<HTMLDivElement | null>;
 	color: Rgb;
+	/** The dot color of each paint of the catalogue: the paint on its own, as the model sees it. */
+	dots: readonly Rgb[];
 	mix: Mix;
 	/** The ids of the paints the painter owns: the card lists these. */
 	mine: readonly string[];
@@ -406,7 +453,7 @@ function Card(p: {
 	// one row for each paint the painter owns, in catalogue order (the starting six: the six rows)
 	const used = PAINTS.flatMap((paint, i) =>
 		p.mine.includes(paint.id)
-			? [{ paint, dot: DOTS[i] as Rgb, parts: mix.parts[i] ?? 0 }]
+			? [{ paint, dot: p.dots[i] as Rgb, parts: mix.parts[i] ?? 0 }]
 			: [],
 	);
 	// what the card says it measured: the paint mix, and how far off it is
