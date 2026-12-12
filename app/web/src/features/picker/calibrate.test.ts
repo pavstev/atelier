@@ -131,6 +131,13 @@ test("bad input is refused with a plain message and never throws", () => {
 		message(calibrate("red", 4, { ...good, paper: [60, 60, 60] })),
 		/darker than the paint/,
 	);
+	// the paint and the tint swapped: the tint is darker than the paint alone
+	assert.match(
+		message(
+			calibrate("red", 4, { ...good, paint: good.tint, tint: good.paint }),
+		),
+		/darker than the paint alone/,
+	);
 	// a paper that is too dark to read
 	assert.match(
 		message(calibrate("red", 4, { ...good, paper: [3, 3, 3] })),

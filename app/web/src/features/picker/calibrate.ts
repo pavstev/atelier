@@ -281,6 +281,11 @@ export function calibrate(
 		return fail(
 			"The paper sample is darker than the paint. Sample the bare paper in the same light as the paint.",
 		);
+	// White makes a paint lighter, so a tint darker than the paint alone is two swapped samples.
+	if (luma(tint) < luma(solid))
+		return fail(
+			"The paint + white sample is darker than the paint alone. Take each sample from its own swatch.",
+		);
 
 	const massXyz = balancedXyz(solid, gain);
 	const tintXyz = balancedXyz(tint, gain);
