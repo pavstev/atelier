@@ -104,7 +104,11 @@ export default function StageBar(p: {
 				icon: BASE_ICON[p.look.base.kind],
 				tip: "Base: Photo, Values, Shapes or Charcoal",
 			},
-			grid: { label: "Grid", icon: "grid", tip: "Grid: squares by cm" },
+			grid: {
+				label: "Grid",
+				icon: "grid",
+				tip: "Grid: squares by cm or equal parts",
+			},
 		};
 
 	return (

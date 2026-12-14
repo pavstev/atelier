@@ -23,3 +23,19 @@ fn test_grid_line_is_white_with_a_dark_edge_on_any_photo() {
         assert_eq!(at(x, 120)[3], 0, "clear off the line");
     }
 }
+
+#[test]
+fn test_grid_split_cuts_each_side_in_three() {
+    // 3 parts of a 1024 x 768 picture: lines at x 341, 683 and y 256, 512; a part count out of
+    // range is bad input
+    let w = Rgb::filled(1024, 768, &[120, 120, 120]);
+    let l = atelier_core::render::grid_split_layer(&w, 3).unwrap();
+    let at = |x: usize, y: usize| &l.rgba[(y * w.width + x) * 4..][..4];
+    assert_eq!(at(341, 10), [255, 255, 255, 230]);
+    assert_eq!(at(683, 10), [255, 255, 255, 230]);
+    assert_eq!(at(10, 256), [255, 255, 255, 230]);
+    assert_eq!(at(10, 512), [255, 255, 255, 230]);
+    assert_eq!(at(100, 100)[3], 0, "clear inside a cell");
+    assert!(atelier_core::render::grid_split_layer(&w, 1).is_err());
+    assert!(atelier_core::render::grid_split_layer(&w, 25).is_err());
+}

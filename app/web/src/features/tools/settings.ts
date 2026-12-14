@@ -9,6 +9,8 @@ import { cleanLook, type Look } from "./look";
 // The look itself (its type, start values, ranges and cleaner) lives in `look.ts`.
 export {
 	BASES,
+	GRID_PARTS_MAX,
+	GRID_PARTS_MIN,
 	type Look,
 	MIXES_MAX,
 	MIXES_MIN,
@@ -75,6 +77,7 @@ const cleanLayout = (raw: unknown): Layout => parse(layoutSchema, raw);
 export const LABELS = {
 	valuesPreset: ["Notan", "Three", "Five", "Families", "Gray"],
 	charcoalStyle: ["Vine", "Compressed", "Eraser", "Toned"],
+	gridBy: ["By cm", "By parts"],
 };
 
 /**
@@ -100,8 +103,9 @@ export function callFor(
 		case "charcoal":
 			return { layer: "charcoal", ...s.charcoal };
 		case "grid":
-			return widthCm === null
-				? null
+			if (widthCm === null) return null;
+			return s.grid.by === 1
+				? { layer: "grid", parts: s.grid.parts }
 				: { layer: "grid", milli: gridMilli(widthCm, s.grid.cm) };
 	}
 }

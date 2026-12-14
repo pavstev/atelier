@@ -78,6 +78,24 @@ test("test_the_sheet_picks_itself_a4_then_a3_turned_for_a_wide_picture", () => {
 	assert.equal(autoSheet({ w: 50, h: 70 }), "a4");
 });
 
+test("test_grid_by_parts_cuts_the_picture_in_equal_parts", () => {
+	// 3 parts each way of a 30 x 40 cm picture at true size: lines at 10, 20 across, 13.3, 26.7 down
+	const pic = { w: 30, h: 40 };
+	const page = {
+		kind: "single" as const,
+		sheet: { w: 42, h: 59.4 },
+		src: { x: 0, y: 0, w: 30, h: 40 },
+		at: { x: 0, y: 0, w: 30, h: 40 },
+		scale: 1,
+	};
+	const step = { x: 10, y: 40 / 3, parts: 3 };
+	const { xs, ys } = gridLines(page, pic, step);
+	assert.deepEqual(xs, [10, 20]);
+	assert.equal(ys.length, 2);
+	near(ys[0] ?? 0, 40 / 3);
+	assert.equal(cellsOf(page.src, pic, step), "A1 to C3");
+});
+
 test("test_grid_lines_sit_every_5_cm_141_73_pt_on_30x40", () => {
 	const pic = { w: 30, h: 40 };
 	for (const mode of ["tile"] as const) {

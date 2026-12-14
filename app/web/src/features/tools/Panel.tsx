@@ -1,8 +1,8 @@
 // The controls of the two tools, one body each: Base and Grid. `StageBar` shows a body in a
 // pop-up card over the bottom bar. `ToolHead` is the top row of a card:
 // its name and, for Grid, the on/off switch. A body is groups split by thin lines. Base: the main
-// choice at full width, then its settings. Grid: Opacity and the cm Step, then the paper block
-// (`features/size`).
+// choice at full width, then its settings. Grid: Opacity, By cm or By parts with its Step or
+// Parts, then the paper block (`features/size`).
 import { GRID_CM } from "@/features/size/paper";
 import SizeCard from "@/features/size/SizeCard";
 import type { SizeState } from "@/features/size/useSize";
@@ -10,6 +10,8 @@ import { Knob, Segment, Toggle, ToggleRow } from "@/ui/fields";
 import { BASE_NAMES, baseIndex } from "./baseName";
 import {
 	BASES,
+	GRID_PARTS_MAX,
+	GRID_PARTS_MIN,
 	LABELS,
 	type Look,
 	MIXES_MAX,
@@ -184,12 +186,29 @@ export function ToolBody(p: ToolCardProps) {
 						min={OPACITY_MIN}
 						{...bind("grid", "opacity")}
 					/>
-					<Knob
-						testid="grid-step"
-						label="Step, cm"
-						steps={GRID_CM}
-						{...bind("grid", "cm")}
+					<Segment
+						testid="grid-by"
+						label="Grid by"
+						options={LABELS.gridBy}
+						{...bind("grid", "by")}
 					/>
+					{s.grid.by === 1 ? (
+						<Knob
+							testid="grid-parts"
+							label="Parts each way"
+							min={GRID_PARTS_MIN}
+							max={GRID_PARTS_MAX}
+							step={1}
+							{...bind("grid", "parts")}
+						/>
+					) : (
+						<Knob
+							testid="grid-step"
+							label="Step, cm"
+							steps={GRID_CM}
+							{...bind("grid", "cm")}
+						/>
+					)}
 					<Rule />
 					{p.size.whole && (
 						<SizeCard
@@ -197,7 +216,7 @@ export function ToolBody(p: ToolCardProps) {
 							onChange={p.size.set}
 							photoW={p.size.whole.width}
 							photoH={p.size.whole.height}
-							stepCm={s.grid.on ? s.grid.cm : null}
+							stepCm={s.grid.on && s.grid.by === 0 ? s.grid.cm : null}
 						/>
 					)}
 				</>

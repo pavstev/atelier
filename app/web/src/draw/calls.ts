@@ -21,4 +21,9 @@ export type Call =
 			layer: "grid";
 			/** The squares across the width in thousandths (a grid in cm). */
 			milli: number;
+	  }
+	| {
+			layer: "grid";
+			/** The width and the height each cut into this many equal parts. */
+			parts: number;
 	  };

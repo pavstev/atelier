@@ -12,7 +12,7 @@
 //! | values | 0 notan, 1 three, 2 five, 3 families, 4 gray | `detail` (none for gray) |
 //! | shapes | `mixes` 4 to 24, the most paint mixes | `detail` |
 //! | charcoal | `style` 0 vine, 1 compressed, 2 eraser, 3 toned | `grain`, `edges`, `smudge` |
-//! | layers | `values_layer`, `shapes_layer`, `charcoal_layer`, `grid_layer`: RGBA | values, shapes and charcoal: alpha 255; grid: alpha only on lines, `milli` the squares across the width in thousandths (100 to 500000), one white line with a thin dark edge, from the top left corner |
+//! | layers | `values_layer`, `shapes_layer`, `charcoal_layer`, `grid_layer`, `grid_split_layer`: RGBA | values, shapes and charcoal: alpha 255; grid: alpha only on lines, `milli` the squares across the width in thousandths (100 to 500000), or `grid_split_layer` with `parts` (2 to 24) each way, one white line with a thin dark edge, from the top left corner |
 //!
 //! The photo comes in as RGB, already decoded and turned upright by the page (the browser
 //! decoder). [`prepare_work`] brings it to the work size.
@@ -229,5 +229,21 @@ pub fn grid_layer(work: &Rgb, milli: u32) -> Result<Layer> {
         width: work.width,
         height: work.height,
         rgba: grid::layer((work.width, work.height), milli),
+    })
+}
+
+/// The grid lines alone that cut the width and the height each into `parts` equal parts (2 to
+/// 24), the same lines as [`grid_layer`]. 3 gives a 3 x 3 grid of cells with the shape of the
+/// photo.
+///
+/// # Errors
+/// A `parts` out of range, or a picture of the wrong shape.
+pub fn grid_split_layer(work: &Rgb, parts: u32) -> Result<Layer> {
+    let work = image(work, 3, "work")?;
+    let parts = grid::parts_of(parts)?;
+    Ok(Layer {
+        width: work.width,
+        height: work.height,
+        rgba: grid::split_layer((work.width, work.height), parts),
     })
 }

@@ -44,7 +44,7 @@ function draw(p: Photo, long: number, c: Call): Uint8Array {
 		case "charcoal":
 			return p.charcoal(long, c.style, c.grain, c.edges, c.smudge);
 		case "grid":
-			return p.grid(long, c.milli);
+			return "parts" in c ? p.gridParts(long, c.parts) : p.grid(long, c.milli);
 	}
 }
 

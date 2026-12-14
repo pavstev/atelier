@@ -12,6 +12,7 @@ import {
 	type FooterFacts,
 	footerFits,
 	footerText,
+	type GridStep,
 	gridChips,
 	gridLines,
 	HEADER_BASE,
@@ -34,7 +35,7 @@ export type PrintDoc = {
 	pic: Size;
 	image: Jpeg;
 	/** The Grid: its step in cm and its opacity (0 to 1); null when it is off. */
-	grid: { stepCm: number; opacity: number } | null;
+	grid: { stepCm: GridStep; opacity: number } | null;
 	/** The footer facts; null when the footer is off. */
 	footer: FooterFacts | null;
 };

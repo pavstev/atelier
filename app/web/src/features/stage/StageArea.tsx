@@ -88,13 +88,21 @@ export default function StageArea(p: {
 		if (p.picked) setPicking(true);
 	}
 	const viewport = useViewport(photo, p.photoId);
-	// the squares of the Grid across the width, for its labels (the same count the Grid call gets)
-	const gridMilli =
+	// the layout of the Grid, for its labels (the same count the Grid call gets)
+	const gridLines =
 		look.grid.on && p.size.whole
-			? gridMilliOf(
-					shownWidthCm(p.size.choice, p.size.whole.width, p.size.whole.height),
-					look.grid.cm,
-				)
+			? look.grid.by === 1
+				? { parts: look.grid.parts }
+				: {
+						milli: gridMilliOf(
+							shownWidthCm(
+								p.size.choice,
+								p.size.whole.width,
+								p.size.whole.height,
+							),
+							look.grid.cm,
+						),
+					}
 			: null;
 	const toggle = () =>
 		p.onLayout((l) => ({ ...l, panels: { left: !l.panels.left } }));
@@ -146,7 +154,7 @@ export default function StageArea(p: {
 					layers={p.layers}
 					hold={hold}
 					viewport={viewport}
-					gridMilli={gridMilli}
+					gridLines={gridLines}
 					numbers={p.numbers}
 					onOpen={p.onOpen}
 					onFiles={p.onFiles}

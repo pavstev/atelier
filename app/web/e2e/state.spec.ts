@@ -20,7 +20,13 @@ test("test_settings_come_back_after_reload", async ({ studio }) => {
 		"panels",
 		"widths",
 	]);
-	expect(saved.grid).toEqual({ on: true, cm: 10, opacity: 60 });
+	expect(saved.grid).toEqual({
+		on: true,
+		cm: 10,
+		opacity: 60,
+		by: 0,
+		parts: 3,
+	});
 	await page.reload();
 	await page.getByTestId("file").setInputFiles(MAIN_PHOTO);
 	await expect(page.getByTestId("layer-canvas-grid")).toBeVisible({
@@ -98,7 +104,13 @@ test("test_out_of_range_save_loads_with_start_values", async ({ studio }) => {
 	expect(saved.shapes).toEqual({ detail: 50, mixes: 12, numbers: true });
 	// a key the page does not know is dropped, so are the old Grid knobs
 	expect("retired" in saved).toBe(false);
-	expect(saved.grid).toEqual({ on: true, opacity: 100, cm: 5 });
+	expect(saved.grid).toEqual({
+		on: true,
+		opacity: 100,
+		cm: 5,
+		by: 0,
+		parts: 3,
+	});
 	await expect(page.getByTestId("error")).toHaveCount(0);
 });
 

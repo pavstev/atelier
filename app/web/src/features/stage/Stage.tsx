@@ -5,7 +5,7 @@ import { Button } from "@heroui/react";
 import { useEffect, useRef, useState } from "react";
 import { type Layers, STAGE_IDS } from "@/features/tools/settings";
 import { useFileDrop } from "@/ui/useFileDrop";
-import GridLabels from "./GridLabels";
+import GridLabels, { type GridLines } from "./GridLabels";
 import type { NumbersIn } from "./numberPlace";
 import ShapeNumbers from "./ShapeNumbers";
 import { downscale, smoothTarget } from "./smooth";
@@ -19,7 +19,7 @@ type Props = {
 	hold: boolean;
 	viewport: ReturnType<typeof useViewport>;
 	/** The squares across the width in thousandths when the Grid is on (its labels show), else null. */
-	gridMilli: number | null;
+	gridLines: GridLines | null;
 	/** The Shapes numbers (anchors in the base picture of size `work`) when they show, else null. */
 	numbers: NumbersIn | null;
 	onOpen: () => void;
@@ -121,7 +121,7 @@ export default function Stage({
 	layers,
 	hold,
 	viewport,
-	gridMilli,
+	gridLines,
 	numbers,
 	onOpen,
 	onFiles,
@@ -205,13 +205,13 @@ export default function Stage({
 					room={viewport.room}
 				/>
 			)}
-			{photo && gridMilli !== null && !hold && (
+			{photo && gridLines !== null && !hold && (
 				<GridLabels
 					width={photo.width}
 					height={photo.height}
 					view={v}
 					room={viewport.room}
-					milli={gridMilli}
+					lines={gridLines}
 				/>
 			)}
 		</div>

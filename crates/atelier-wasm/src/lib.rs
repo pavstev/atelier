@@ -84,6 +84,11 @@ fn grid_of(work: &Rgb, milli: u32) -> Result<Vec<u8>> {
     Ok(pack(&render::grid_layer(work, milli)?))
 }
 
+/// The Grid by parts on a work picture. See [`Photo::grid_parts`].
+fn grid_parts_of(work: &Rgb, parts: u32) -> Result<Vec<u8>> {
+    Ok(pack(&render::grid_split_layer(work, parts)?))
+}
+
 /// One work picture of a photo.
 struct Prepared {
     long: u32,
@@ -181,6 +186,16 @@ impl Photo {
     pub fn grid(&mut self, long: u32, milli: u32) -> JsResult<Vec<u8>> {
         run(|| grid_of(self.prepare(long)?, milli))
     }
+
+    /// The Grid layer by parts: the width and the height each cut into `parts` equal parts (2 to
+    /// 24), the same lines as [`Photo::grid`].
+    ///
+    /// # Errors
+    /// A `long` or `parts` out of range.
+    #[wasm_bindgen(js_name = gridParts)]
+    pub fn grid_parts(&mut self, long: u32, parts: u32) -> JsResult<Vec<u8>> {
+        run(|| grid_parts_of(self.prepare(long)?, parts))
+    }
 }
 
 #[cfg(test)]
@@ -229,6 +244,9 @@ mod tests {
         let grid = grid_of(&work, 6000).unwrap();
         assert_eq!(&grid[..8], &[64, 0, 0, 0, 48, 0, 0, 0]);
         assert_eq!(grid.len(), 8 + 64 * 48 * 4);
+        let parts = grid_parts_of(&work, 3).unwrap();
+        assert_eq!(parts.len(), 8 + 64 * 48 * 4);
+        assert!(grid_parts_of(&work, 1).is_err());
         let body = 8 + 64 * 48 * 4;
         let shapes = shapes_of(&work, 50.0, 12).unwrap();
         assert_eq!(&shapes[..8], &[64, 0, 0, 0, 48, 0, 0, 0]);

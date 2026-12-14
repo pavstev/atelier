@@ -218,15 +218,18 @@ strength; Grid has an on/off switch and an opacity.
     so it reads on any color. A number hides when its shape is too small on screen for it (the free
     radius is under 60 % of the text height), and comes back when you zoom in. It shows only for
     the Shapes base. It hides while See photo is held.
-- **Grid:** squares by cm. The card has the On switch (in the head), Opacity, the **step in
-  cm** and the [paper block](#the-paper-in-the-grid-card). The step is a knob over 1, 2, 3, 4, 5,
+- **Grid:** squares by cm, or the photo cut into equal parts. The card has the On switch (in the
+  head), Opacity, **Grid by** (By cm or By parts), the **step in cm** or the **parts each way**, and the [paper block](#the-paper-in-the-grid-card). The step is a knob over 1, 2, 3, 4, 5,
   6, 8 and 10 cm (starts at 5). Each square is that many cm on
   the paper. The step needs not divide the paper: on 30 cm a 4 cm step gives 7
   whole squares and a part square at the right and the bottom. The squares start at the top left
   corner. The line is one light line with a thin dark edge, so it shows on any part of the photo.
   The Grid shows only while a photo is open.
+  - **By parts.** The width and the height are each cut into the same number of equal parts, 2
+    to 12 (starts at 3). 3 gives a 3 x 3 grid with cells of the shape of the photo. The paper
+    plays no part in the lines.
   - **Labels.** While the Grid is on, letters A, B, C ... run across the top edge of the shown
-    picture and numbers 1, 2, 3 ... down the left edge, one per square. They follow zoom and pan,
+    picture and numbers 1, 2, 3 ... down the left edge, one per square or part. They follow zoom and pan,
     take no clicks and are not in an exported picture. They hide when a square is under 24 screen
     px. There is no control for them: they follow the Grid switch.
 

@@ -141,7 +141,17 @@ export default function PrintCard(p: {
 	// the dpi on paper: a fitted page prints the picture smaller, so its dots sit closer
 	const dpi = dpiOf(px.w, pic.w * plan.scale);
 	const grid = look.grid.on
-		? { stepCm: look.grid.cm, opacity: look.grid.opacity / 100 }
+		? {
+				stepCm:
+					look.grid.by === 1
+						? {
+								x: pic.w / look.grid.parts,
+								y: pic.h / look.grid.parts,
+								parts: look.grid.parts,
+							}
+						: look.grid.cm,
+				opacity: look.grid.opacity / 100,
+			}
 		: null;
 	const thumb = useMemo(() => thumbOf(photo), [photo]);
 	const noFooter = choice.footer && plan.pages.some((pg) => !footerFits(pg));

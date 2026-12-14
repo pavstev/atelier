@@ -11,6 +11,9 @@
 //! it plays no part. A line thinner than 1 px is drawn 1 px wide and see-through in step, so the
 //! thinnest lines stay thin on screen.
 //!
+//! A second mode, [`split_layer`], cuts the width and the height each into the same number of
+//! equal parts (3 gives a 3 x 3 grid of cells with the shape of the photo), with the same lines.
+//!
 //! Same input, same bytes: integer line positions, no antialiasing.
 
 use crate::error::{Error, Result};
@@ -75,12 +78,27 @@ fn line_spots(len: usize, w: usize, milli: usize) -> Vec<usize> {
         .collect()
 }
 
-/// The alpha mask of the grid on a `size` picture: `milli / 1000` squares across the width, every
-/// line `line` wide. Every line spans the whole picture.
-fn grid_mask(size: (usize, usize), milli: usize, line: Line) -> Vec<u8> {
+/// The line positions that cut a side of `len` px into `parts` equal parts: `j * len / parts`,
+/// rounded to the nearest px. The ends of the side are not lines.
+fn part_spots(len: usize, parts: usize) -> Vec<usize> {
+    (1..parts)
+        .map(|j| scaled(j as u64, len as u64, parts as u64))
+        .filter(|&at| at > 0 && at + 1 < len)
+        .collect()
+}
+
+/// Where the lines go: across (x of the vertical lines) and down (y of the horizontal lines).
+struct Spots {
+    xs: Vec<usize>,
+    ys: Vec<usize>,
+}
+
+/// The alpha mask of the grid on a `size` picture with lines at `spots`, every line `line` wide.
+/// Every line spans the whole picture.
+fn grid_mask(size: (usize, usize), spots: &Spots, line: Line) -> Vec<u8> {
     let (w, h) = size;
     let mut mask = vec![0u8; w * h];
-    for at in line_spots(w, w, milli) {
+    for &at in &spots.xs {
         let x0 = at.saturating_sub(line.px / 2);
         for y in 0..h {
             for x in x0..(x0 + line.px).min(w) {
@@ -88,7 +106,7 @@ fn grid_mask(size: (usize, usize), milli: usize, line: Line) -> Vec<u8> {
             }
         }
     }
-    for at in line_spots(h, w, milli) {
+    for &at in &spots.ys {
         let y0 = at.saturating_sub(line.px / 2);
         for y in y0..(y0 + line.px).min(h) {
             for x in 0..w {
@@ -131,12 +149,49 @@ fn shade(a: u8, base: u8) -> u8 {
 /// edge on each side, where `long` is the long side. A pixel is clear (alpha 0) exactly where no
 /// line or edge reaches. `milli` comes from [`milli_of`].
 pub fn layer(size: (usize, usize), milli: usize) -> Vec<u8> {
+    let spots = Spots {
+        xs: line_spots(size.0, size.0, milli),
+        ys: line_spots(size.1, size.0, milli),
+    };
+    draw(size, &spots)
+}
+
+/// The fewest and the most parts each way of [`split_layer`] (`GRID_PARTS_MIN` and
+/// `GRID_PARTS_MAX` in `app/web/src/features/tools/look.ts`).
+const PARTS_MIN: usize = 2;
+const PARTS_MAX: usize = 24;
+
+/// `parts` as the count [`split_layer`] takes: [`PARTS_MIN`] to [`PARTS_MAX`].
+///
+/// # Errors
+/// [`Error::BadInput`] for any other number.
+pub fn parts_of(parts: u32) -> Result<usize> {
+    let parts = parts as usize;
+    if (PARTS_MIN..=PARTS_MAX).contains(&parts) {
+        Ok(parts)
+    } else {
+        Err(Error::bad("grid parts must be 2 to 24"))
+    }
+}
+
+/// The grid that cuts the width and the height each into `parts` equal parts, on a clear RGBA
+/// picture of `size`, with the same lines as [`layer`]. `parts` comes from [`parts_of`].
+pub fn split_layer(size: (usize, usize), parts: usize) -> Vec<u8> {
+    let spots = Spots {
+        xs: part_spots(size.0, parts),
+        ys: part_spots(size.1, parts),
+    };
+    draw(size, &spots)
+}
+
+/// The lines at `spots` on a clear RGBA picture of `size`: white with a 1 px dark edge.
+fn draw(size: (usize, usize), spots: &Spots) -> Vec<u8> {
     let line = line_for(size);
-    let core = grid_mask(size, milli, line);
+    let core = grid_mask(size, spots, line);
     // the same lines 1 px wider on each side: what the core does not cover is the edge
     let wide = grid_mask(
         size,
-        milli,
+        spots,
         Line {
             px: line.px + 2,
             alpha: line.alpha,
@@ -299,6 +354,24 @@ mod tests {
             spots.iter().enumerate().all(|(i, &x)| x == 20 * (i + 1)),
             "{spots:?}"
         );
+    }
+
+    #[test]
+    fn test_split_cuts_each_side_in_equal_parts() {
+        // 3 parts of a 300 x 210 picture: lines at x 100, 200 and y 70, 140
+        assert_eq!(part_spots(300, 3), [100, 200]);
+        assert_eq!(part_spots(210, 3), [70, 140]);
+        let out = split_layer((300, 210), 4);
+        assert_eq!(runs(&out, (300, 210), 7, true), 3, "across");
+        assert_eq!(runs(&out, (300, 210), 7, false), 3, "down");
+    }
+
+    #[test]
+    fn test_bad_parts() {
+        for parts in [0, 1, 25, u32::MAX] {
+            assert!(parts_of(parts).is_err(), "{parts}");
+        }
+        assert_eq!(parts_of(3).unwrap(), 3);
     }
 
     #[test]

@@ -317,17 +317,31 @@ export const footerFits = (page: Page): boolean =>
 const onPage = (v: number, src0: number, at0: number, scale: number) =>
 	at0 + (v - src0) * scale;
 
+/** A Grid step in cm: the same both ways (squares by cm), or one per axis (a Grid by `parts`). */
+export type GridStep = number | { x: number; y: number; parts: number };
+
+/** The step across and down of a Grid step. */
+const stepsOf = (s: GridStep) =>
+	typeof s === "number" ? { x: s, y: s } : { x: s.x, y: s.y };
+
 /**
  * The Grid lines a page shows, in page cm: `xs` for the up and down lines, `ys` for the across
- * lines. The squares are `stepCm` of the picture and start at its top left corner; the picture
+ * lines. The cells are `step` of the picture and start at its top left corner; the picture
  * edges are not lines (like the Grid layer).
  */
 export function gridLines(
 	page: Page,
 	pic: Size,
-	stepCm: number,
+	step: GridStep,
 ): { xs: number[]; ys: number[] } {
-	const along = (len: number, s0: number, sLen: number, a0: number) => {
+	const st = stepsOf(step);
+	const along = (
+		len: number,
+		s0: number,
+		sLen: number,
+		a0: number,
+		stepCm: number,
+	) => {
 		const out: number[] = [];
 		if (!(stepCm > 0)) return out;
 		for (let k = 1; k * stepCm < len - 1e-6; k++) {
@@ -339,8 +353,8 @@ export function gridLines(
 	};
 	const { src, at } = page;
 	return {
-		xs: along(pic.w, src.x, src.w, at.x),
-		ys: along(pic.h, src.y, src.h, at.y),
+		xs: along(pic.w, src.x, src.w, at.x, st.x),
+		ys: along(pic.h, src.y, src.h, at.y, st.y),
 	};
 }
 
@@ -359,14 +373,15 @@ export type Chip = { text: string; kind: "col" | "row"; x: number; y: number };
  * edge of the part shown, each in the middle of the part of its cell on the page. The first number
  * sits below the letters.
  */
-export function gridChips(page: Page, pic: Size, stepCm: number): Chip[] {
-	if (!(stepCm > 0)) return [];
+export function gridChips(page: Page, pic: Size, step: GridStep): Chip[] {
+	const { x: sx, y: sy } = stepsOf(step);
+	if (!(sx > 0 && sy > 0)) return [];
 	const { src, at, scale } = page;
 	const out: Chip[] = [];
-	const cells = (len: number) => Math.ceil(len / stepCm - 1e-9);
-	for (let i = 0; i < cells(pic.w); i++) {
-		const a = Math.max(i * stepCm, src.x);
-		const b = Math.min((i + 1) * stepCm, pic.w, rightOf(src));
+	const cells = (len: number, s: number) => Math.ceil(len / s - 1e-9);
+	for (let i = 0; i < cells(pic.w, sx); i++) {
+		const a = Math.max(i * sx, src.x);
+		const b = Math.min((i + 1) * sx, pic.w, rightOf(src));
 		if ((b - a) * scale < CHIP_CELL) continue;
 		out.push({
 			text: columnLetters(i),
@@ -376,9 +391,9 @@ export function gridChips(page: Page, pic: Size, stepCm: number): Chip[] {
 		});
 	}
 	const least = at.y + CHIP_GAP + CHIP_H + CHIP_GAP + CHIP_H / 2;
-	for (let j = 0; j < cells(pic.h); j++) {
-		const a = Math.max(j * stepCm, src.y);
-		const b = Math.min((j + 1) * stepCm, pic.h, bottomOf(src));
+	for (let j = 0; j < cells(pic.h, sy); j++) {
+		const a = Math.max(j * sy, src.y);
+		const b = Math.min((j + 1) * sy, pic.h, bottomOf(src));
 		if ((b - a) * scale < CHIP_CELL) continue;
 		const y = Math.max(least, onPage((a + b) / 2, src.y, at.y, scale));
 		if (y + CHIP_H / 2 > onPage(b, src.y, at.y, scale)) continue;
@@ -391,15 +406,17 @@ export function gridChips(page: Page, pic: Size, stepCm: number): Chip[] {
 export function cellsOf(
 	src: Box,
 	pic: Size,
-	stepCm: number | null,
+	step: GridStep | null,
 ): string | null {
-	if (!stepCm || !(stepCm > 0)) return null;
-	const last = (v: number, len: number) =>
-		Math.max(0, Math.ceil(Math.min(v, len) / stepCm - 1e-9) - 1);
-	const c0 = Math.floor(src.x / stepCm + 1e-9);
-	const r0 = Math.floor(src.y / stepCm + 1e-9);
-	const c1 = last(rightOf(src), pic.w);
-	const r1 = last(bottomOf(src), pic.h);
+	if (step === null) return null;
+	const { x: sx, y: sy } = stepsOf(step);
+	if (!(sx > 0 && sy > 0)) return null;
+	const last = (v: number, len: number, s: number) =>
+		Math.max(0, Math.ceil(Math.min(v, len) / s - 1e-9) - 1);
+	const c0 = Math.floor(src.x / sx + 1e-9);
+	const r0 = Math.floor(src.y / sy + 1e-9);
+	const c1 = last(rightOf(src), pic.w, sx);
+	const r1 = last(bottomOf(src), pic.h, sy);
 	return `${columnLetters(c0)}${r0 + 1} to ${columnLetters(c1)}${r1 + 1}`;
 }
 
@@ -490,14 +507,20 @@ export function fileName(
 export type FooterFacts = {
 	name: string;
 	pic: Size;
-	stepCm: number | null;
+	stepCm: GridStep | null;
 	base: string;
 	date: string;
 };
 
 /** The footer line: photo, paper size, Grid step, base, date and how to print. */
 export function footerText(f: FooterFacts): string {
-	const grid = f.stepCm ? `Grid ${fmtCm(f.stepCm)} cm` : "No grid";
+	const s = f.stepCm;
+	const grid =
+		s === null || s === 0
+			? "No grid"
+			: typeof s === "number"
+				? `Grid ${fmtCm(s)} cm`
+				: `Grid ${s.parts} x ${s.parts}`;
 	return [
 		f.name,
 		sizeText(f.pic),

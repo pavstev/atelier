@@ -152,7 +152,7 @@ Browser tests find every control by `data-testid`. To find a real id:
 | A split button | `group-<tool>` holds `toggle-<tool>` (the switch) and `tool-<tool>` (the chevron) |
 | The open card | `tool-popup` with `data-tool`, and its body `tools` |
 | An opacity slider | `opacity-<layer>`: `opacity-grid` (the Base has none) |
-| A setting | `<part>-<setting>`: `values-detail`, `grid-step`, `shapes-detail`, `shapes-mixes`, `shapes-numbers` (a switch), `charcoal-style`, `charcoal-grain`, `charcoal-edges`, `charcoal-smudge` |
+| A setting | `<part>-<setting>`: `values-detail`, `grid-step`, `grid-by`, `grid-parts`, `shapes-detail`, `shapes-mixes`, `shapes-numbers` (a switch), `charcoal-style`, `charcoal-grain`, `charcoal-edges`, `charcoal-smudge` |
 | The Shapes fact line, and its numbers on the stage | `shapes-facts`; `shape-numbers` holds one `shape-number` for each number shown |
 | The Calibrate part of the My paints card | `calibrate-<thing>`: `calibrate-paint`, `calibrate-ratio`, `calibrate-take-<kind>` (`paper`, `paint`, `tint`), `calibrate-taken-<kind>`, `calibrate-result`, `calibrate-save`, `calibrate-reset`, `calibrate-dock` |
 | The Print PDF card | `print-<thing>`: `print-sheet`, `print-mode`, `print-footer`, `print-preview`, `print-fact`, `print-dpi`, `print-save`, `print-done`, `print-error` |

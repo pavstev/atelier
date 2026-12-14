@@ -1,6 +1,7 @@
-// The Grid card: the On switch, Opacity, the step in whole cm on the paper and the paper block. There
-// is no mode, cell count, width, heavy line or color to set; the line is one light line with a thin
+// The Grid card: the On switch, Opacity, By cm (the step in whole cm on the paper) or By parts (the
+// width and height each cut into equal parts) and the paper block. There is no cell count, width, heavy line or color to set; the line is one light line with a thin
 // dark edge. The labels (letters across the top, numbers down the left) follow the Grid switch.
+import type { Page } from "@playwright/test";
 import { expect, MAIN_PHOTO, readCanvas, test } from "./studio";
 
 test("test_grid_card_has_switch_opacity_step_and_paper", async ({ studio }) => {
@@ -23,6 +24,38 @@ test("test_grid_card_has_switch_opacity_step_and_paper", async ({ studio }) => {
 		"grid-color",
 	])
 		await expect(page.getByTestId(id)).toHaveCount(0);
+});
+
+/** The lines across a row and down a column of the Grid canvas, with the canvas size. */
+const gridLines = (page: Page) =>
+	readCanvas(page, "layer-canvas-grid", (d, c) => {
+		const lit = (x: number, y: number) => d.data[(y * c.width + x) * 4 + 3] > 0;
+		const count = (n: number, at: (i: number) => boolean) => {
+			let runs = 0;
+			for (let i = 0; i < n; i++) if (at(i) && !(i > 0 && at(i - 1))) runs++;
+			return runs;
+		};
+		return {
+			across: count(c.width, (x) => lit(x, 3)),
+			down: count(c.height, (y) => lit(3, y)),
+		};
+	});
+
+test("test_grid_by_parts_cuts_each_side_in_equal_parts", async ({ studio }) => {
+	const { page } = studio;
+	await studio.open(MAIN_PHOTO);
+	await studio.layer("grid", true);
+	// By parts: 3 parts each way at the start, so 2 lines across and 2 down; the cm step goes away
+	await studio.knob("grid-by", 1);
+	await expect(page.getByTestId("grid-parts")).toBeVisible();
+	await expect(page.getByTestId("grid-step")).toHaveCount(0);
+	expect(await gridLines(page)).toEqual({ across: 2, down: 2 });
+	await studio.knob("grid-parts", 4);
+	expect(await gridLines(page)).toEqual({ across: 3, down: 3 });
+	// back to By cm: the step is there again
+	await studio.knob("grid-by", 0);
+	await expect(page.getByTestId("grid-step")).toBeVisible();
+	await expect(page.getByTestId("error")).toHaveCount(0);
 });
 
 test("test_grid_in_whole_cm_on_the_paper", async ({ studio }) => {

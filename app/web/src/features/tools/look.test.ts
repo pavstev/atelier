@@ -9,7 +9,7 @@ const START = {
 	values: { preset: 1, detail: 50 },
 	shapes: { detail: 50, mixes: 12, numbers: true },
 	charcoal: { style: 0, grain: 50, edges: 50, smudge: 50 },
-	grid: { on: false, opacity: 100, cm: 5 },
+	grid: { on: false, opacity: 100, cm: 5, by: 0, parts: 3 },
 };
 
 test("the start values are the ones the app always had", () => {
@@ -73,7 +73,7 @@ test("a cut base, a cut preset and the cut parts of an old save are dropped", ()
 	assert.deepEqual(cleanLook(old), {
 		...START,
 		values: { preset: 2, detail: 10 },
-		grid: { on: true, opacity: 55, cm: 3 },
+		grid: { ...START.grid, on: true, opacity: 55, cm: 3 },
 	});
 });
 
@@ -86,6 +86,15 @@ test("an old save with the Paint step still loads: step is dropped, the rest is 
 	const out = cleanLook({ shapes: { step: 2, detail: 70 } });
 	assert.deepEqual(out.shapes, { detail: 70, mixes: 12, numbers: true });
 	assert.equal(Object.hasOwn(out.shapes, "step"), false);
+});
+
+test("the Grid by parts is 0 or 1, the parts a whole number from 2 to 12", () => {
+	for (const parts of [1, 13, 2.5, "3", null])
+		assert.equal(cleanLook({ grid: { parts } }).grid.parts, 3);
+	for (const parts of [2, 12])
+		assert.equal(cleanLook({ grid: { parts } }).grid.parts, parts);
+	assert.equal(cleanLook({ grid: { by: 2 } }).grid.by, 0);
+	assert.equal(cleanLook({ grid: { by: 1 } }).grid.by, 1);
 });
 
 test("Mixes is a whole number from 4 to 24, and Numbers a boolean", () => {
@@ -111,7 +120,7 @@ test("a good save is kept whole, and unknown keys are dropped", () => {
 		values: { preset: 3, detail: 0 },
 		shapes: { detail: 100, mixes: 24, numbers: false },
 		charcoal: { style: 2, grain: 80, edges: 0, smudge: 100 },
-		grid: { on: true, opacity: 55, cm: 10 },
+		grid: { on: true, opacity: 55, cm: 10, by: 1, parts: 4 },
 	};
 	assert.deepEqual(cleanLook({ ...save, extra: 1 }), save);
 	const out = cleanLook({ base: { kind: "photo", extra: 1 } });

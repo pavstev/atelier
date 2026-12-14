@@ -48,6 +48,34 @@ export class Photo {
         }
     }
     /**
+     * The Grid layer by parts: the width and the height each cut into `parts` equal parts (2 to
+     * 24), the same lines as [`Photo::grid`].
+     *
+     * # Errors
+     * A `long` or `parts` out of range.
+     * @param {number} long
+     * @param {number} parts
+     * @returns {Uint8Array}
+     */
+    gridParts(long, parts) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.photo_gridParts(retptr, this.__wbg_ptr, long, parts);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
+            if (r3) {
+                throw takeFromExternrefTable0(r2);
+            }
+            var v1 = getArrayU8FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export2(r0, r1 * 1, 1);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
      * The Grid layer: one white line with a thin dark edge on a clear layer, squares from the top
      * left corner. `milli`
      * counts the squares across the width in thousandths (7500 is 7.5, for a grid of whole cm on

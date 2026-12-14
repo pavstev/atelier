@@ -8,6 +8,9 @@ import { useCallback, useState } from "react";
 import { columnLetters } from "./gridLetters";
 import type { View } from "./viewMath";
 
+/** How the Grid is laid out, as its call: squares across the width in thousandths, or parts each way. */
+export type GridLines = { milli: number } | { parts: number };
+
 /** A square narrower than this on screen has no labels. */
 const MIN_SQUARE = 24;
 
@@ -21,8 +24,8 @@ export default function GridLabels(p: {
 	view: View;
 	/** The size of the stage box. */
 	room: { w: number; h: number };
-	/** The squares across the width, in thousandths (the Grid call). */
-	milli: number;
+	/** The squares by cm or the parts each way (the Grid call). */
+	lines: GridLines;
 }) {
 	const { view: v, room } = p;
 	// the height of the title row over the stage, read from a probe sized by the CSS variable
@@ -42,12 +45,14 @@ export default function GridLabels(p: {
 			className="pointer-events-none invisible absolute top-0 left-0 h-[var(--stage-top-clear,0px)] w-px"
 		/>
 	);
-	// the side of a square in photo px, then on screen
-	const side = (p.width * 1000) / p.milli;
-	const screen = side * v.zoom;
+	// the sides of a cell in photo px (across, down), then on screen
+	const l = p.lines;
+	const side = "parts" in l ? p.width / l.parts : (p.width * 1000) / l.milli;
+	const sideY = "parts" in l ? p.height / l.parts : side;
+	const screen = Math.min(side, sideY) * v.zoom;
 	if (!(screen >= MIN_SQUARE) || room.w <= 0) return probeEl;
 	const cols = Math.ceil(p.width / side - 1e-9);
-	const rows = Math.ceil(p.height / side - 1e-9);
+	const rows = Math.ceil(p.height / sideY - 1e-9);
 	const right = v.x + p.width * v.zoom;
 	const bottom = v.y + p.height * v.zoom;
 	// the strips stay in view while the picture edge is scrolled out, and never leave the picture
@@ -76,13 +81,13 @@ export default function GridLabels(p: {
 	}
 	if (leftShown) {
 		for (let j = 0; j < rows; j++) {
-			const mid = (j * side + Math.min(p.height, (j + 1) * side)) / 2;
+			const mid = (j * sideY + Math.min(p.height, (j + 1) * sideY)) / 2;
 			// the first number in view sits a little lower, clear of the letters; a number above it
 			// gives way to the next one when that one would sit on top of it
 			const least = top + 18;
 			let y = v.y + mid * v.zoom;
 			if (y < least) {
-				const next = v.y + ((j + 1) * side + side / 2) * v.zoom;
+				const next = v.y + ((j + 1) * sideY + sideY / 2) * v.zoom;
 				if (j + 1 < rows && next < least + 14) continue;
 				y = least;
 			}

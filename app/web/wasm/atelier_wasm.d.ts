@@ -18,6 +18,14 @@ export class Photo {
      */
     charcoal(long: number, style: number, grain: number, edges: number, smudge: number): Uint8Array;
     /**
+     * The Grid layer by parts: the width and the height each cut into `parts` equal parts (2 to
+     * 24), the same lines as [`Photo::grid`].
+     *
+     * # Errors
+     * A `long` or `parts` out of range.
+     */
+    gridParts(long: number, parts: number): Uint8Array;
+    /**
      * The Grid layer: one white line with a thin dark edge on a clear layer, squares from the top
      * left corner. `milli`
      * counts the squares across the width in thousandths (7500 is 7.5, for a grid of whole cm on
@@ -63,6 +71,7 @@ export interface InitOutput {
     readonly __wbg_photo_free: (a: number, b: number) => void;
     readonly photo_charcoal: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly photo_grid: (a: number, b: number, c: number, d: number) => void;
+    readonly photo_gridParts: (a: number, b: number, c: number, d: number) => void;
     readonly photo_new: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly photo_shapes: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly photo_values: (a: number, b: number, c: number, d: number, e: number) => void;

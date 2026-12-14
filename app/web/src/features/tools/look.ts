@@ -14,6 +14,10 @@ import { GRID_CM } from "../size/paper.ts";
 /** The least opacity of Grid, in percent. */
 export const OPACITY_MIN = 10;
 
+/** The fewest and the most parts each way of a Grid by parts (the core takes 2 to 24). */
+export const GRID_PARTS_MIN = 2;
+export const GRID_PARTS_MAX = 12;
+
 /** The fewest and the most paint mixes of Shapes (the range the core accepts). */
 export const MIXES_MIN = 4;
 export const MIXES_MAX = 24;
@@ -67,6 +71,10 @@ const lookSchema = group({
 		opacity: int(100, OPACITY_MIN, 100),
 		/** The squares by cm on the paper: one of `GRID_CM`. */
 		cm: oneOf(GRID_CM, 5),
+		/** How the Grid is laid out: 0 squares by cm, 1 the width and height cut into `parts`. */
+		by: int(0, 0, 1),
+		/** The parts each way of a Grid by parts. */
+		parts: int(3, GRID_PARTS_MIN, GRID_PARTS_MAX),
 	}),
 });
 
